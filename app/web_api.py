@@ -1128,6 +1128,39 @@ async def _dashboard(month):
     }
 
 
+async def _quick_dashboard_data(month: str, operation_id: int | None):
+    """Return only the refreshed report and the operation just saved."""
+    report = await get_monthly_report(month)
+    operation = None
+
+    if operation_id is not None:
+        operation = await fetch_one(
+            """
+            SELECT
+                o.id,
+                o.operation_type,
+                o.amount,
+                o.description,
+                o.operation_date,
+                c.name AS category_name,
+                d.name AS debt_name,
+                sp.months AS stock_months
+            FROM operations o
+            LEFT JOIN categories c ON c.id = o.category_id
+            LEFT JOIN debts d ON d.id = o.debt_id
+            LEFT JOIN stock_purchases sp ON sp.operation_id = o.id
+            WHERE o.id = ?
+            """,
+            operation_id,
+        )
+
+    return {
+        "month": month,
+        "report": report,
+        "operation": operation,
+    }
+
+
 async def _add_manual_savings(body):
     amount = _number(body.get("amount"), "Сумма пополнения")
     if amount <= 0:
@@ -1546,6 +1579,21 @@ async def handle_web_api(path, request, env):
                 return _json({"error": "Некорректный месяц."}, 400)
             return _json(await _dashboard(month))
 
+        if path == "/api/quick-dashboard" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            raw_operation_id = (params.get("operation_id") or [""])[0]
+            try:
+                operation_id = int(raw_operation_id) if raw_operation_id else None
+            except (TypeError, ValueError):
+                return _json({"error": "Некорректная операция."}, 400)
+            if operation_id is not None and operation_id <= 0:
+                return _json({"error": "Некорректная операция."}, 400)
+            return _json(await _quick_dashboard_data(month, operation_id))
+
         if path == "/api/operation/cancel" and method == "POST":
             body = await request.json()
             result = await _cancel_operation(body.get("operation_id"))
@@ -1612,7 +1660,6 @@ async def handle_web_api(path, request, env):
                     "category": category,
                     "description": description,
                 },
-                "balance": await get_current_balance(),
             })
 
         if path == "/api/income" and method == "POST":
@@ -1654,7 +1701,11 @@ async def handle_web_api(path, request, env):
                     "balance": await get_current_balance(),
                 })
 
-            result = {"success": True, "amount": amount}
+            result = {
+                "success": True,
+                "amount": amount,
+                "operation_id": operation_id,
+            }
             try:
                 allocation = await allocate_income_remainder(
                     amount=amount,
@@ -1675,7 +1726,6 @@ async def handle_web_api(path, request, env):
             return _json({
                 "success": True,
                 "result": result,
-                "balance": await get_current_balance(),
             })
 
         if path == "/api/savings/reset" and method == "POST":
