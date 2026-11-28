@@ -92,6 +92,27 @@ async def get_monthly_category_spent(
     return float(value or 0)
 
 
+async def get_monthly_category_spent_totals(month: str):
+    """Return monthly expense totals for all categories in one database query."""
+    rows = await fetch_all(
+        """
+        SELECT
+            category_id,
+            COALESCE(SUM(amount), 0) AS amount
+        FROM operations
+        WHERE operation_type = 'expense'
+          AND category_id IS NOT NULL
+          AND substr(operation_date, 1, 7) = ?
+        GROUP BY category_id
+        """,
+        month,
+    )
+    return {
+        row["category_id"]: float(row["amount"] or 0)
+        for row in rows
+    }
+
+
 async def get_savings_target():
     value = await fetch_value(
         """
@@ -157,14 +178,12 @@ async def calculate_remaining_monthly_budgets(
 
     categories = await _get_category_budgets_for_month(month)
     allocations = await get_monthly_allocation_totals(month)
+    spent_by_category = await get_monthly_category_spent_totals(month)
 
     result = []
 
     for category in categories:
-        spent = await get_monthly_category_spent(
-            category_id=category["id"],
-            month=month,
-        )
+        spent = spent_by_category.get(category["id"], 0)
 
         already_allocated = allocations["categories"].get(
             category["id"],
@@ -229,13 +248,8 @@ async def get_monthly_budget_summary(
     )
 
     allocated = sum(allocations["categories"].values())
-    spent = 0
-
-    for category in categories:
-        spent += await get_monthly_category_spent(
-            category_id=category["id"],
-            month=month,
-        )
+    spent_by_category = await get_monthly_category_spent_totals(month)
+    spent = sum(spent_by_category.values())
 
     savings_target = await get_savings_target()
     savings_allocated = allocations["savings"]
