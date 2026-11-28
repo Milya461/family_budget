@@ -444,7 +444,7 @@ tbody tr:last-child td{border-bottom:0}
 <script>
 (function(){
 'use strict';
-var state = {data:null, month:'', busy:false, categoryRequestId:0};
+var state = {data:null, month:'', busy:false, categoryRequestId:0, refreshVersion:0};
 var $ = function(id){return document.getElementById(id);};
 var numberFormat = new Intl.NumberFormat('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
 function money(value){return numberFormat.format(Number(value||0))+' ₽';}
@@ -649,10 +649,50 @@ async function reload(month){
   var data=await api(path,{method:'GET',headers:{}});
   render(data);
 }
+function applyQuickUpdate(update){
+  if(!update||!update.report||!state.data)return false;
+  if(String(update.month)!==String(state.month))return false;
+
+  state.data.report=update.report;
+  if(update.operation){
+    var operations=Array.isArray(state.data.operations)?state.data.operations.slice():[];
+    operations=operations.filter(function(item){
+      return Number(item.id)!==Number(update.operation.id);
+    });
+    operations.push(update.operation);
+    operations.sort(function(a,b){
+      var dateA=String(a.operation_date||'');
+      var dateB=String(b.operation_date||'');
+      if(dateA!==dateB)return dateB.localeCompare(dateA);
+      return Number(b.id||0)-Number(a.id||0);
+    });
+    state.data.operations=operations.slice(0,500);
+  }
+  render(state.data);
+  return true;
+}
+async function refreshAfterOperation(month, operationId){
+  var version=++state.refreshVersion;
+  var path='/api/quick-dashboard?month='+encodeURIComponent(month||state.month);
+  if(operationId)path+='&operation_id='+encodeURIComponent(operationId);
+  try{
+    var update=await api(path,{method:'GET',headers:{}});
+    if(version!==state.refreshVersion)return;
+    if(String(state.month)!==String(update.month))return;
+    if(!applyQuickUpdate(update)){
+      showToast('Запись сохранена. Обнови страницу, чтобы увидеть новые суммы.');
+    }
+  }catch(error){
+    if(version===state.refreshVersion){
+      showToast('Запись сохранена, но обновить суммы не удалось. Не записывай её повторно.');
+    }
+  }
+}
 async function submitForm(form, path, buildBody, successMessage, onSuccess){
   if(state.busy)return;
   try{
     setBusy(true);
+    var refreshMonth=state.month;
     var body=buildBody();
     var result=await api(path,{method:'POST',body:JSON.stringify(body)});
     form.reset();
@@ -661,7 +701,13 @@ async function submitForm(form, path, buildBody, successMessage, onSuccess){
     if(onSuccess)onSuccess(result);
     var warning=result&&(result.allocation_warning||(result.result&&result.result.allocation_warning));
     showToast(warning?successMessage+' '+warning:successMessage);
-    try{await reload();}catch(refreshError){showToast(successMessage+' Обнови страницу, чтобы проверить новый остаток.');}
+
+    if(path==='/api/expense'||path==='/api/income'){
+      var savedOperationId=result&&result.result?result.result.operation_id:null;
+      refreshAfterOperation(refreshMonth,savedOperationId);
+    }else{
+      try{await reload();}catch(refreshError){showToast(successMessage+' Обнови страницу, чтобы проверить новый остаток.');}
+    }
   }
   catch(error){showToast(error.message);}
   finally{setBusy(false);}
