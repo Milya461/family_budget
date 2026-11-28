@@ -578,13 +578,11 @@ async def get_available_cash_for_allocation(
         ) or 0
 
     allocations = await get_monthly_allocation_totals(month)
+    spent_by_category = await get_monthly_category_spent_totals(month)
     reserved_categories = 0.0
 
     for category_id, allocated in allocations["categories"].items():
-        spent = await get_monthly_category_spent(
-            category_id,
-            month,
-        )
+        spent = spent_by_category.get(category_id, 0)
 
         reserved_categories += max(
             float(allocated or 0) - float(spent or 0),
