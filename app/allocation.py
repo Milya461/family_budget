@@ -249,7 +249,10 @@ async def get_monthly_budget_summary(
 
     allocated = sum(allocations["categories"].values())
     spent_by_category = await get_monthly_category_spent_totals(month)
-    spent = sum(spent_by_category.values())
+    spent = sum(
+        float(spent_by_category.get(category["id"], 0) or 0)
+        for category in categories
+    )
 
     savings_target = await get_savings_target()
     savings_allocated = allocations["savings"]
