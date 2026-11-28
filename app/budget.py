@@ -8,7 +8,10 @@ from app.db import (
     to_python,
 )
 
-from app.allocation import allocate_income_remainder
+from app.allocation import (
+    allocate_income_remainder,
+    get_monthly_category_spent_totals,
+)
 from app.rebalancing import ensure_rebalancing_tables
 from app.parser import classify_mandatory_payment
 
@@ -609,28 +612,32 @@ async def get_monthly_report(
         month,
     )
 
+    category_spent_totals = await get_monthly_category_spent_totals(month)
+    category_allocation_rows = await fetch_all(
+        """
+        SELECT
+            category_id,
+            COALESCE(SUM(amount), 0) AS amount
+        FROM monthly_allocations
+        WHERE month = ?
+          AND category_id IS NOT NULL
+        GROUP BY category_id
+        """,
+        month,
+    )
+    category_allocations_by_id = {
+        row["category_id"]: float(row["amount"] or 0)
+        for row in category_allocation_rows
+    }
+
     category_report = []
 
     for row in category_rows:
         category_id = row["id"]
         name = row["name"]
         limit = float(row["monthly_limit"] or 0)
-
-        spent = await get_category_spent(
-            category_id,
-            month,
-        )
-
-        allocated = await fetch_value(
-            """
-            SELECT COALESCE(SUM(amount), 0)
-            FROM monthly_allocations
-            WHERE month = ?
-              AND category_id = ?
-            """,
-            month,
-            category_id,
-        ) or 0
+        spent = float(category_spent_totals.get(category_id, 0) or 0)
+        allocated = float(category_allocations_by_id.get(category_id, 0) or 0)
 
         category_report.append(
             {
