@@ -139,16 +139,12 @@ async def test_get_monthly_budget_summary(monkeypatch):
             "savings": 5000,
         }
 
-    async def fake_get_spent(category_id, month):
+    async def fake_get_spent_totals(month):
         assert month == "2026-10"
-
-        if category_id == 1:
-            return 2000
-
-        if category_id == 2:
-            return 1000
-
-        return 0
+        return {
+            1: 2000,
+            2: 1000,
+        }
 
     async def fake_get_savings_target():
         return 23000
@@ -167,8 +163,8 @@ async def test_get_monthly_budget_summary(monkeypatch):
 
     monkeypatch.setattr(
         allocation,
-        "get_monthly_category_spent",
-        fake_get_spent,
+        "get_monthly_category_spent_totals",
+        fake_get_spent_totals,
     )
 
     monkeypatch.setattr(
