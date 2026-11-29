@@ -17,6 +17,7 @@ from app.payment_flow import get_current_balance, get_moscow_today, record_actua
 from app.payments import ensure_month_mandatory_payments
 from app.rebalancing import (
     ensure_rebalancing_tables,
+    get_category_limits_for_month,
     mark_stock_purchase,
     rebalance_next_month,
 )
@@ -1008,6 +1009,261 @@ async def _mark_november_utilities_unpaid():
         )
 
 
+DECEMBER_CATEGORY_LIMITS = {
+    "Продукты": 20000,
+    "Бензин": 16000,
+    "Питомцы": 7000,
+    "Дом и быт": 5000,
+    "Развлечения и кафе": 2500,
+    "Здоровье": 3500,
+    "Подарки и праздники": 5000,
+    "Транспорт": 3500,
+    "Красота": 4000,
+    "Одежда": 10000,
+    "Подписки": 3000,
+    "Курение": 7000,
+    "Интернет": 1000,
+    "Штрафы": 1500,
+}
+
+
+async def _apply_december_category_limits():
+    """Save the user's explicit December 2026 limits once, without touching other months."""
+    month = "2026-12"
+    migration_key = "manual_category_limits_2026_12_v1"
+
+    await ensure_rebalancing_tables()
+    await execute(
+        """
+        CREATE TABLE IF NOT EXISTS bot_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+        """
+    )
+    if await fetch_value(
+        "SELECT value FROM bot_settings WHERE key = ?",
+        migration_key,
+    ) == "done":
+        return
+
+    categories = await fetch_all(
+        """
+        SELECT id, name, monthly_limit
+        FROM categories
+        WHERE is_active = 1
+        ORDER BY id
+        """
+    )
+    by_name = {row["name"]: row for row in categories}
+    required_names = set(DECEMBER_CATEGORY_LIMITS) | {"Алкоголь", "Энергетики"}
+    missing = sorted(required_names - set(by_name))
+    if missing:
+        print(
+            "DECEMBER_CATEGORY_LIMITS_SKIPPED:",
+            json.dumps({"missing_categories": missing}, ensure_ascii=False),
+        )
+        return
+
+    statements = []
+    for category in categories:
+        name = category["name"]
+        amount = DECEMBER_CATEGORY_LIMITS.get(
+            name,
+            float(category.get("monthly_limit") or 0),
+        )
+        if name in {"Алкоголь", "Энергетики"}:
+            amount = 0
+        statements.append(
+            (
+                """
+                INSERT INTO monthly_category_budgets (
+                    month,
+                    category_id,
+                    monthly_limit,
+                    source
+                )
+                VALUES (?, ?, ?, 'manual')
+                ON CONFLICT(month, category_id)
+                DO UPDATE SET
+                    monthly_limit = excluded.monthly_limit,
+                    source = excluded.source
+                """,
+                (month, category["id"], amount),
+            )
+        )
+
+    statements.append(
+        (
+            """
+            INSERT INTO bot_settings (key, value)
+            VALUES (?, 'done')
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """,
+            (migration_key,),
+        )
+    )
+    await execute_many(statements)
+
+    saved = await fetch_all(
+        """
+        SELECT c.name, b.monthly_limit
+        FROM monthly_category_budgets b
+        JOIN categories c ON c.id = b.category_id
+        WHERE b.month = ?
+        """,
+        month,
+    )
+    saved_by_name = {
+        row["name"]: float(row["monthly_limit"] or 0)
+        for row in saved
+    }
+    if not all(
+        abs(saved_by_name.get(name, -1) - amount) < 0.005
+        for name, amount in DECEMBER_CATEGORY_LIMITS.items()
+    ):
+        print("DECEMBER_CATEGORY_LIMITS_VERIFICATION_FAILED")
+        return
+
+    print(
+        "DECEMBER_CATEGORY_LIMITS_APPLIED:",
+        json.dumps(
+            {"month": month, "total": sum(DECEMBER_CATEGORY_LIMITS.values())},
+            ensure_ascii=False,
+        ),
+    )
+
+
+def _previous_calendar_month(month: str) -> str:
+    year, number = map(int, month.split("-"))
+    return (date(year, number, 1) - timedelta(days=1)).strftime("%Y-%m")
+
+
+async def _get_month_category_limits(month: str):
+    await ensure_rebalancing_tables()
+    if month == "2026-12":
+        await _apply_december_category_limits()
+
+    previous_month = _previous_calendar_month(month)
+    current_categories = await get_category_limits_for_month(month)
+    previous_categories = await get_category_limits_for_month(previous_month)
+    previous_by_id = {
+        int(category["id"]): float(category["monthly_limit"] or 0)
+        for category in previous_categories
+    }
+
+    categories = [
+        {
+            "id": int(category["id"]),
+            "name": category["name"],
+            "monthly_limit": float(category["monthly_limit"] or 0),
+            "previous_limit": previous_by_id.get(int(category["id"]), 0),
+            "no_limit": bool(category.get("no_limit")),
+        }
+        for category in current_categories
+    ]
+    return {
+        "month": month,
+        "previous_month": previous_month,
+        "categories": categories,
+        "total": round(sum(item["monthly_limit"] for item in categories), 2),
+    }
+
+
+async def _save_month_category_limits(month: str, submitted):
+    await ensure_rebalancing_tables()
+    if not isinstance(submitted, list):
+        raise ValueError("Не удалось прочитать лимиты категорий.")
+
+    active_categories = await fetch_all(
+        """
+        SELECT id, name
+        FROM categories
+        WHERE is_active = 1
+        ORDER BY id
+        """
+    )
+    active_by_id = {int(category["id"]): category for category in active_categories}
+    if not active_by_id:
+        raise ValueError("В приложении нет активных категорий.")
+
+    normalized = {}
+    for item in submitted:
+        if not isinstance(item, dict):
+            raise ValueError("Проверь список лимитов.")
+        raw_id = item.get("category_id")
+        if isinstance(raw_id, bool):
+            raise ValueError("Не удалось определить категорию.")
+        try:
+            category_id = int(raw_id)
+        except (TypeError, ValueError):
+            raise ValueError("Не удалось определить категорию.")
+        if category_id not in active_by_id or category_id in normalized:
+            raise ValueError("Список категорий изменился. Обнови вкладку и попробуй ещё раз.")
+        name = active_by_id[category_id]["name"]
+        normalized[category_id] = _number(
+            item.get("monthly_limit"),
+            f"Лимит «{name}»",
+        )
+
+    if set(normalized) != set(active_by_id):
+        raise ValueError("Укажи лимит для каждой категории.")
+
+    statements = [
+        (
+            """
+            INSERT INTO monthly_category_budgets (
+                month,
+                category_id,
+                monthly_limit,
+                source
+            )
+            VALUES (?, ?, ?, 'manual')
+            ON CONFLICT(month, category_id)
+            DO UPDATE SET
+                monthly_limit = excluded.monthly_limit,
+                source = excluded.source
+            """,
+            (month, category_id, amount),
+        )
+        for category_id, amount in normalized.items()
+    ]
+    await execute_many(statements)
+
+    saved_rows = await fetch_all(
+        """
+        SELECT category_id, monthly_limit
+        FROM monthly_category_budgets
+        WHERE month = ?
+        """,
+        month,
+    )
+    saved = {
+        int(row["category_id"]): float(row["monthly_limit"] or 0)
+        for row in saved_rows
+    }
+    if any(
+        category_id not in saved
+        or abs(saved[category_id] - amount) >= 0.005
+        for category_id, amount in normalized.items()
+    ):
+        raise RuntimeError("Не удалось подтвердить сохранение всех лимитов.")
+
+    return {
+        "success": True,
+        "month": month,
+        "total": round(sum(normalized.values()), 2),
+        "categories": [
+            {
+                "id": category_id,
+                "name": active_by_id[category_id]["name"],
+                "monthly_limit": amount,
+            }
+            for category_id, amount in normalized.items()
+        ],
+    }
+
+
 async def _dashboard(month):
     await ensure_rebalancing_tables()
 
@@ -1019,6 +1275,10 @@ async def _dashboard(month):
     if month == "2026-11":
         await _move_3000_subscriptions_expense_to_ozon(month)
         await _mark_november_utilities_unpaid()
+
+    # Apply the user's December limits before the automatic rebalance check.
+    if month == "2026-12":
+        await _apply_december_category_limits()
 
     # On the first day, rebalance as soon as the web dashboard is opened.
     # The scheduled trigger remains as a fallback if nobody opens the app.
@@ -1578,6 +1838,25 @@ async def handle_web_api(path, request, env):
             if not VALID_MONTH.fullmatch(month):
                 return _json({"error": "Некорректный месяц."}, 400)
             return _json(await _dashboard(month))
+
+        if path == "/api/category-limits" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            return _json(await _get_month_category_limits(month))
+
+        if path == "/api/category-limits" and method == "POST":
+            body = await request.json()
+            month = str((body or {}).get("month") or "").strip()
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Укажи месяц для лимитов."}, 400)
+            result = await _save_month_category_limits(
+                month,
+                (body or {}).get("categories"),
+            )
+            return _json(result)
 
         if path == "/api/quick-dashboard" and method == "GET":
             parsed = urlparse(request.url)
