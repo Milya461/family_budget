@@ -18,6 +18,7 @@ from app.payments import ensure_month_mandatory_payments
 from app.rebalancing import (
     ensure_rebalancing_tables,
     get_category_limits_for_month,
+    get_next_month,
     mark_stock_purchase,
     rebalance_next_month,
 )
@@ -1170,6 +1171,10 @@ async def _get_month_category_limits(month: str):
 
 
 async def _save_month_category_limits(month: str, submitted):
+    current_month = get_moscow_today().strftime("%Y-%m")
+    if month < current_month:
+        raise ValueError("Прошлые месяцы доступны только для просмотра. Лимиты можно менять с текущего месяца.")
+
     await ensure_rebalancing_tables()
     if not isinstance(submitted, list):
         raise ValueError("Не удалось прочитать лимиты категорий.")
