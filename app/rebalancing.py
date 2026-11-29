@@ -117,6 +117,11 @@ async def get_category_limits_for_month(month: str):
         ORDER BY id
         """
     )
+    if month == "2026-12":
+        categories = [
+            category for category in categories
+            if category["name"] != "Энергетики"
+        ]
     if not categories:
         return []
     saved_limits = await fetch_all(
@@ -143,7 +148,7 @@ async def get_category_limits_for_month(month: str):
                 "id": category_id,
                 "name": category["name"],
                 "monthly_limit": limit,
-                "no_limit": category["name"] in NO_LIMIT_CATEGORIES or (category["name"] in {"Курение", "Интернет"} and limit <= 0),
+                "no_limit": category["name"] == "Энергетики" or (category["name"] in {"Алкоголь", "Курение", "Интернет"} and limit <= 0),
             }
         )
     return result
