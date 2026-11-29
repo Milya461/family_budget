@@ -143,7 +143,7 @@ async def get_category_limits_for_month(month: str):
                 "id": category_id,
                 "name": category["name"],
                 "monthly_limit": limit,
-                "no_limit": category["name"] in NO_LIMIT_CATEGORIES,
+                "no_limit": category["name"] in NO_LIMIT_CATEGORIES or (category["name"] in {"Курение", "Интернет"} and limit <= 0),
             }
         )
     return result
