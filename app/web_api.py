@@ -1025,13 +1025,14 @@ DECEMBER_CATEGORY_LIMITS = {
     "Курение": 7000,
     "Интернет": 1000,
     "Штрафы": 1500,
+    "Алкоголь": 6000,
 }
 
 
 async def _apply_december_category_limits():
     """Save the user's explicit December 2026 limits once, without touching other months."""
     month = "2026-12"
-    migration_key = "manual_category_limits_2026_12_v1"
+    migration_key = "manual_category_limits_2026_12_v2"
 
     await ensure_rebalancing_tables()
     await execute(
@@ -1057,7 +1058,7 @@ async def _apply_december_category_limits():
         """
     )
     by_name = {row["name"]: row for row in categories}
-    required_names = set(DECEMBER_CATEGORY_LIMITS) | {"Алкоголь", "Энергетики"}
+    required_names = set(DECEMBER_CATEGORY_LIMITS)
     missing = sorted(required_names - set(by_name))
     if missing:
         print(
@@ -1069,12 +1070,22 @@ async def _apply_december_category_limits():
     statements = []
     for category in categories:
         name = category["name"]
+        if name == "Энергетики":
+            # This category is intentionally absent from the December plan only.
+            statements.append(
+                (
+                    """
+                    DELETE FROM monthly_category_budgets
+                    WHERE month = ? AND category_id = ?
+                    """,
+                    (month, category["id"]),
+                )
+            )
+            continue
         amount = DECEMBER_CATEGORY_LIMITS.get(
             name,
             float(category.get("monthly_limit") or 0),
         )
-        if name in {"Алкоголь", "Энергетики"}:
-            amount = 0
         statements.append(
             (
                 """
@@ -1109,9 +1120,12 @@ async def _apply_december_category_limits():
         row["name"]: float(row["monthly_limit"] or 0)
         for row in saved
     }
-    if not all(
-        abs(saved_by_name.get(name, -1) - amount) < 0.005
-        for name, amount in DECEMBER_CATEGORY_LIMITS.items()
+    if (
+        not all(
+            abs(saved_by_name.get(name, -1) - amount) < 0.005
+            for name, amount in DECEMBER_CATEGORY_LIMITS.items()
+        )
+        or "Энергетики" in saved_by_name
     ):
         print("DECEMBER_CATEGORY_LIMITS_VERIFICATION_FAILED")
         return
@@ -1187,6 +1201,11 @@ async def _save_month_category_limits(month: str, submitted):
         ORDER BY id
         """
     )
+    if month == "2026-12":
+        active_categories = [
+            category for category in active_categories
+            if category["name"] != "Энергетики"
+        ]
     active_by_id = {int(category["id"]): category for category in active_categories}
     if not active_by_id:
         raise ValueError("В приложении нет активных категорий.")
