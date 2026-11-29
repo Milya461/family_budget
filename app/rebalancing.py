@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-NO_LIMIT_CATEGORIES = {"Алкоголь", "Энергетики", "Курение"}
+NO_LIMIT_CATEGORIES = {"Алкоголь", "Энергетики"}
 from app.db import (
     execute,
     execute_many,
@@ -229,6 +229,60 @@ async def rebalance_next_month(
             "error": "Месяц должен быть в формате ГГГГ-ММ.",
         }
     target_month = get_next_month(source_month)
+
+    # User-entered limits take priority over the automatic month-end rebalance.
+    manual_limit_count = await fetch_value(
+        """
+        SELECT COUNT(*)
+        FROM monthly_category_budgets
+        WHERE month = ?
+          AND source IN ('manual', 'manual_override')
+        """,
+        target_month,
+    ) or 0
+    if int(manual_limit_count) > 0:
+        await execute(
+            """
+            INSERT OR IGNORE INTO monthly_budget_rebalances (
+                source_month,
+                target_month,
+                status
+            )
+            VALUES (?, ?, 'done')
+            """,
+            source_month,
+            target_month,
+        )
+        await execute(
+            """
+            UPDATE monthly_budget_rebalances
+            SET target_month = ?,
+                status = 'done',
+                completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP)
+            WHERE source_month = ?
+            """,
+            target_month,
+            source_month,
+        )
+        saved = await fetch_all(
+            """
+            SELECT c.id, c.name, b.monthly_limit
+            FROM monthly_category_budgets b
+            JOIN categories c ON c.id = b.category_id
+            WHERE b.month = ?
+            ORDER BY c.id
+            """,
+            target_month,
+        )
+        return {
+            "success": True,
+            "already_rebalanced": True,
+            "manual_limits_preserved": True,
+            "source_month": source_month,
+            "target_month": target_month,
+            "categories": saved,
+        }
+
     existing = await fetch_value(
         """
         SELECT status
