@@ -607,8 +607,10 @@ async def get_monthly_report(
           ON mb.category_id = c.id
          AND mb.month = ?
         WHERE c.is_active = 1
+          AND NOT (c.name = 'Энергетики' AND ? = '2026-12')
         ORDER BY c.id
         """,
+        month,
         month,
     )
 
@@ -644,7 +646,7 @@ async def get_monthly_report(
                 "id": category_id,
                 "name": name,
                 "limit": limit,
-                "no_limit": name in {"Алкоголь", "Энергетики"} or (name in {"Курение", "Интернет"} and limit <= 0),
+                "no_limit": name == "Энергетики" or (name in {"Алкоголь", "Курение", "Интернет"} and limit <= 0),
                 "allocated": allocated,
                 "spent": spent,
                 "remaining": max(limit - spent, 0),
