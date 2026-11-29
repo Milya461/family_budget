@@ -764,7 +764,7 @@ function renderLimitEditor(data){
 }
 async function loadLimitEditor(month){
   var selected=month||$('limitMonthPicker').value||shiftMonth(moscowToday().slice(0,7),1);
-  if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(selected)){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(selected)){
     $('limitStatus').textContent='Выбери корректный месяц.';
     return;
   }
