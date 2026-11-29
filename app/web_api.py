@@ -1093,16 +1093,6 @@ async def _apply_december_category_limits():
             )
         )
 
-    statements.append(
-        (
-            """
-            INSERT INTO bot_settings (key, value)
-            VALUES (?, 'done')
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value
-            """,
-            (migration_key,),
-        )
-    )
     await execute_many(statements)
 
     saved = await fetch_all(
@@ -1124,6 +1114,15 @@ async def _apply_december_category_limits():
     ):
         print("DECEMBER_CATEGORY_LIMITS_VERIFICATION_FAILED")
         return
+
+    await execute(
+        """
+        INSERT INTO bot_settings (key, value)
+        VALUES (?, 'done')
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """,
+        migration_key,
+    )
 
     print(
         "DECEMBER_CATEGORY_LIMITS_APPLIED:",
