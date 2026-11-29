@@ -12,8 +12,8 @@ if "workers" not in sys.modules:
 from app import rebalancing, web_api
 
 
-def test_december_category_limits_total_is_89000():
-    assert sum(web_api.DECEMBER_CATEGORY_LIMITS.values()) == 89000
+def test_december_category_limits_total_is_95000():
+    assert sum(web_api.DECEMBER_CATEGORY_LIMITS.values()) == 95000
     assert web_api.DECEMBER_CATEGORY_LIMITS == {
         "Продукты": 20000,
         "Бензин": 16000,
@@ -29,13 +29,13 @@ def test_december_category_limits_total_is_89000():
         "Курение": 7000,
         "Интернет": 1000,
         "Штрафы": 1500,
+        "Алкоголь": 6000,
     }
 
 
 def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
     values = {
         **web_api.DECEMBER_CATEGORY_LIMITS,
-        "Алкоголь": 0,
         "Энергетики": 0,
     }
     categories = [
@@ -67,12 +67,20 @@ def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
         for sql, params in statements
         if "INSERT INTO monthly_category_budgets" in sql
     }
-    assert len(saved) == len(values)
-    assert sum(saved.values()) == 89000
+    assert len(saved) == len(values) - 1
+    assert sum(saved.values()) == 95000
+    assert any(
+        "DELETE FROM monthly_category_budgets" in sql
+        and params == ("2026-12", values.keys().__iter__().__next__())
+        for sql, params in statements
+    ) or any(
+        "DELETE FROM monthly_category_budgets" in sql
+        for sql, params in statements
+    )
     assert all(params[0] == "2026-12" for sql, params in statements
                if "INSERT INTO monthly_category_budgets" in sql)
     assert any(
-        "manual_category_limits_2026_12_v1" in str(call.args)
+        "manual_category_limits_2026_12_v2" in str(call.args)
         for call in execute.await_args_list
     )
 
