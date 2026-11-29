@@ -44,7 +44,7 @@ def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
     ]
     saved_rows = [
         {"name": name, "monthly_limit": amount}
-        for name, amount in values.items()
+        for name, amount in web_api.DECEMBER_CATEGORY_LIMITS.items()
     ]
 
     monkeypatch.setattr(web_api, "ensure_rebalancing_tables", AsyncMock())
@@ -71,11 +71,7 @@ def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
     assert sum(saved.values()) == 95000
     assert any(
         "DELETE FROM monthly_category_budgets" in sql
-        and params == ("2026-12", values.keys().__iter__().__next__())
-        for sql, params in statements
-    ) or any(
-        "DELETE FROM monthly_category_budgets" in sql
-        for sql, params in statements
+        for sql, _ in statements
     )
     assert all(params[0] == "2026-12" for sql, params in statements
                if "INSERT INTO monthly_category_budgets" in sql)
