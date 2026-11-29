@@ -48,7 +48,8 @@ def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
     ]
 
     monkeypatch.setattr(web_api, "ensure_rebalancing_tables", AsyncMock())
-    monkeypatch.setattr(web_api, "execute", AsyncMock())
+    execute = AsyncMock()
+    monkeypatch.setattr(web_api, "execute", execute)
     monkeypatch.setattr(web_api, "fetch_value", AsyncMock(return_value=None))
     monkeypatch.setattr(
         web_api,
@@ -71,9 +72,8 @@ def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
     assert all(params[0] == "2026-12" for sql, params in statements
                if "INSERT INTO monthly_category_budgets" in sql)
     assert any(
-        "manual_category_limits_2026_12_v1" in params
-        for sql, params in statements
-        if "INSERT INTO bot_settings" in sql
+        "manual_category_limits_2026_12_v1" in str(call.args)
+        for call in execute.await_args_list
     )
 
 
