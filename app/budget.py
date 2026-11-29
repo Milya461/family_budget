@@ -644,7 +644,7 @@ async def get_monthly_report(
                 "id": category_id,
                 "name": name,
                 "limit": limit,
-                "no_limit": name in {"Алкоголь", "Энергетики"},
+                "no_limit": name in {"Алкоголь", "Энергетики"} or (name in {"Курение", "Интернет"} and limit <= 0),
                 "allocated": allocated,
                 "spent": spent,
                 "remaining": max(limit - spent, 0),
