@@ -718,6 +718,7 @@ function initLimitPlanning(){
   var parts=today.split('-');
   var next=shiftMonth(today.slice(0,7),1);
   $('limitMonthPicker').value=next;
+  $('limitMonthPicker').min=today.slice(0,7);
   var lastDay=new Date(Date.UTC(Number(parts[0]),Number(parts[1]),0)).getUTCDate();
   if(Number(parts[2])===lastDay){
     $('monthEndNotice').classList.add('show');
@@ -766,6 +767,10 @@ async function loadLimitEditor(month){
   var selected=month||$('limitMonthPicker').value||shiftMonth(moscowToday().slice(0,7),1);
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(selected)){
     $('limitStatus').textContent='Выбери корректный месяц.';
+    return;
+  }
+  if(selected<moscowToday().slice(0,7)){
+    $('limitStatus').textContent='Прошлые месяцы доступны только для просмотра.';
     return;
   }
   var requestId=++state.limitRequestId;
