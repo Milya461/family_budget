@@ -40,8 +40,10 @@ async def get_monthly_category_budgets(
           ON mb.category_id = c.id
          AND mb.month = ?
         WHERE c.is_active = 1
+          AND NOT (c.name = 'Энергетики' AND ? = '2026-12')
         ORDER BY c.id
         """,
+        month,
         month,
     )
 
@@ -50,7 +52,7 @@ async def get_monthly_category_budgets(
             "id": row["id"],
             "name": row["name"],
             "monthly_limit": float(row["monthly_limit"] or 0),
-            "no_limit": row["name"] in {"Алкоголь", "Энергетики"} or (row["name"] in {"Курение", "Интернет"} and float(row["monthly_limit"] or 0) <= 0),
+            "no_limit": row["name"] == "Энергетики" or (row["name"] in {"Алкоголь", "Курение", "Интернет"} and float(row["monthly_limit"] or 0) <= 0),
         }
         for row in rows
     ]
