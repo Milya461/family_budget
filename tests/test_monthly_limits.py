@@ -81,6 +81,25 @@ def test_apply_december_category_limits_saves_only_december_values(monkeypatch):
     )
 
 
+def test_energy_drinks_are_hidden_only_from_december_limits(monkeypatch):
+    categories = [
+        {"id": 10, "name": "Энергетики", "monthly_limit": 0},
+        {"id": 11, "name": "Алкоголь", "monthly_limit": 0},
+    ]
+    monkeypatch.setattr(rebalancing, "ensure_rebalancing_tables", AsyncMock())
+    monkeypatch.setattr(
+        rebalancing,
+        "fetch_all",
+        AsyncMock(side_effect=[categories, [], categories, []]),
+    )
+
+    december = asyncio.run(rebalancing.get_category_limits_for_month("2026-12"))
+    november = asyncio.run(rebalancing.get_category_limits_for_month("2026-11"))
+
+    assert [item["name"] for item in december] == ["Алкоголь"]
+    assert [item["name"] for item in november] == ["Энергетики", "Алкоголь"]
+
+
 def test_save_month_category_limits_requires_every_active_category(monkeypatch):
     active = [
         {"id": 1, "name": "Продукты"},
