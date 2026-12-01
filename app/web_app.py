@@ -571,7 +571,7 @@ function render(data){
   $('lastAdjustment').textContent=data.adjustments.length?money(data.adjustments[0].target_balance):'Не менялся';
   fillCategories(r.categories||[]);
   renderCategories(r.categories||[]);
-  renderPayments(data.payments||[]);
+  // Credits have an independent month selector and load their own payment list.
   renderOperations(data.operations||[]);
   renderAdjustments(data.adjustments||[]);
 }
