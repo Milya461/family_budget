@@ -365,6 +365,86 @@ async def _record_october_mortgage_payment():
     )
 
 
+async def _record_november_mortgage_payment():
+    """Record the user's November 2026 mortgage payment of 9400 RUB on Nov 29."""
+    migration_key = "record_mortgage_payment_9400_2026_11_29_v1"
+
+    await execute(
+        """
+        CREATE TABLE IF NOT EXISTS bot_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+        """
+    )
+    if await fetch_value(
+        "SELECT value FROM bot_settings WHERE key = ?",
+        migration_key,
+    ) == "done":
+        return
+
+    payments = await fetch_all(
+        """
+        SELECT mp.id, mp.status
+        FROM mandatory_payments mp
+        JOIN salary_events se ON se.id = mp.salary_event_id
+        WHERE mp.payment_name = 'Ипотека'
+          AND substr(se.event_date, 1, 7) = '2026-11'
+        ORDER BY mp.id
+        """
+    )
+    if len(payments) != 1:
+        print(
+            "NOVEMBER_MORTGAGE_PAYMENT_SKIPPED:",
+            {"matching_payments": len(payments)},
+        )
+        return
+
+    payment = payments[0]
+    if payment.get("status") == "paid":
+        print("NOVEMBER_MORTGAGE_PAYMENT_SKIPPED: already paid")
+        return
+
+    telegram_id = await fetch_value(
+        """
+        SELECT telegram_id
+        FROM users
+        WHERE telegram_id IS NOT NULL
+        ORDER BY id
+        LIMIT 1
+        """
+    )
+    if telegram_id is None:
+        print("NOVEMBER_MORTGAGE_PAYMENT_SKIPPED: no linked user")
+        return
+
+    result = await record_actual_payment(
+        payment_id=int(payment["id"]),
+        actual_amount=9400,
+        telegram_id=int(telegram_id),
+        operation_date="2026-11-29",
+    )
+    if not result or not result.get("success"):
+        print(
+            "NOVEMBER_MORTGAGE_PAYMENT_FAILED:",
+            json.dumps(result or {}, ensure_ascii=False),
+        )
+        return
+
+    await execute(
+        """
+        INSERT INTO bot_settings (key, value)
+        VALUES (?, 'done')
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """,
+        migration_key,
+    )
+    print(
+        "NOVEMBER_MORTGAGE_PAYMENT_RECORDED:",
+        json.dumps(result, ensure_ascii=False),
+    )
+
+
 async def _apply_november_category_limits():
     """Apply the user's explicit November 2026 category limits once."""
     month = "2026-11"
@@ -1298,6 +1378,7 @@ async def _dashboard(month):
     if month == "2026-11":
         await _move_3000_subscriptions_expense_to_ozon(month)
         await _mark_november_utilities_unpaid()
+        await _record_november_mortgage_payment()
 
     # Apply the user's December limits before the automatic rebalance check.
     if month == "2026-12":
