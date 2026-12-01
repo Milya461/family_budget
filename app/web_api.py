@@ -1943,6 +1943,32 @@ async def handle_web_api(path, request, env):
                 return _json({"error": "Некорректный месяц."}, 400)
             return _json(await _dashboard(month))
 
+        if path == "/api/mandatory-payments" and method == "GET":
+            parsed = urlparse(request.url)
+            params = parse_qs(parsed.query)
+            month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Некорректный месяц."}, 400)
+            payments = await fetch_all(
+                """
+                SELECT
+                    mp.id,
+                    mp.salary_event_id,
+                    mp.payment_name,
+                    mp.planned_amount,
+                    mp.actual_amount,
+                    mp.status,
+                    se.event_date,
+                    se.planned_day
+                FROM mandatory_payments AS mp
+                JOIN salary_events AS se ON se.id = mp.salary_event_id
+                WHERE substr(se.event_date, 1, 7) = ?
+                ORDER BY se.event_date, mp.id
+                """,
+                month,
+            )
+            return _json({"month": month, "payments": payments})
+
         if path == "/api/category-limits" and method == "GET":
             parsed = urlparse(request.url)
             params = parse_qs(parsed.query)
