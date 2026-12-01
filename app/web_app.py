@@ -367,7 +367,8 @@ tbody tr:last-child td{border-bottom:0}
   <div><h2>Кредиты</h2><p>Кредитная карта, автокредит, ипотека и обязательные платежи. Здесь можно внести фактическую оплату.</p></div>
 </section>
 <section class="section-heading" id="payments">
-  <div><h2>Обязательные платежи</h2><p>Показываются только уже существующие платежи в базе — новые будущие события не создаются.</p></div>
+  <div><h2>Обязательные платежи</h2><p>Выбери месяц, чтобы посмотреть и внести оплаты за него. Просроченные платежи остаются в своём месяце и не переносятся на следующий.</p></div>
+  <div class="month-control"><input id="creditMonthPicker" type="month" aria-label="Месяц обязательных платежей"></div>
 </section>
 <section class="payment-list" id="paymentList"><div class="empty">Загружаю платежи…</div></section>
 
@@ -623,12 +624,12 @@ async function renderCategoryDetail(categoryName){
   }
 }
 function renderPayments(payments){
-  if(!payments.length){$('paymentList').innerHTML='<div class="empty">В базе нет обязательных платежей за выбранный месяц. Будущие события автоматически не создавались.</div>';return;}
+  if(!payments.length){$('paymentList').innerHTML='<div class="empty">В базе нет обязательных платежей за выбранный месяц.</div>';return;}
   $('paymentList').innerHTML=payments.map(function(p){
     var dateText=p.event_date||'';
     if(p.planned_day){var bits=String(dateText).split('-');dateText=(bits.length===3?bits[2]+'.'+bits[1]:dateText);}
     var paid=p.status==='paid';
-    return '<article class="payment-item"><div><h4>'+escapeHtml(p.payment_name)+'</h4><p>'+escapeHtml(dateText)+' · План '+money(p.planned_amount)+(paid?' · Факт '+money(p.actual_amount):'')+'</p></div><div style="text-align:right;display:grid;justify-items:end;gap:7px"><span class="status '+(paid?'paid':'')+'">'+(paid?'Оплачено':'Ожидает оплаты')+'</span>'+(paid?'':'<button class="button" type="button" data-payment="'+Number(p.id)+'" data-payment-name="'+escapeHtml(p.payment_name)+'">Записать оплату</button>')+'</div></article>';
+    return '<article class="payment-item"><div><h4>'+escapeHtml(p.payment_name)+'</h4><p>'+escapeHtml(dateText)+' · План '+money(p.planned_amount)+(paid?' · Факт '+money(p.actual_amount):'')+'</p></div><div style="text-align:right;display:grid;justify-items:end;gap:7px"><span class="status '+(paid?'paid':'')+'">'+(paid?'Оплачено':'Ожидает оплаты')+'</span>'+(paid?'':'<button class="button" type="button" data-payment="'+Number(p.id)+'" data-payment-name="'+escapeHtml(p.payment_name)+'" data-payment-date="'+escapeHtml(p.event_date||'')+'">Записать оплату</button>')+'</div></article>';
   }).join('');
   Array.prototype.forEach.call($('paymentList').querySelectorAll('[data-payment]'),function(button){
     button.addEventListener('click',async function(){
@@ -636,12 +637,29 @@ function renderPayments(payments){
       if(raw===null)return;
       var amount=Number(String(raw).replace(/\s/g,'').replace(',','.'));
       if(!Number.isFinite(amount)||amount<=0){showToast('Введи корректную сумму больше нуля.');return;}
-      try{setBusy(true);await api('/api/payment',{method:'POST',body:JSON.stringify({payment_id:Number(button.getAttribute('data-payment')),amount:amount})});await reload();showToast('Платёж записан.');}
-      catch(error){showToast(error.message);}
+      var defaultDate=button.getAttribute('data-payment-date')||moscowToday();
+      var operationDate=window.prompt('Дата фактической оплаты (ГГГГ-ММ-ДД)',defaultDate);
+      if(operationDate===null)return;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(operationDate)){showToast('Укажи дату в формате ГГГГ-ММ-ДД.');return;}
+      try{
+        setBusy(true);
+        await api('/api/payment',{method:'POST',body:JSON.stringify({payment_id:Number(button.getAttribute('data-payment')),amount:amount,operation_date:operationDate})});
+        await loadCreditPayments($('creditMonthPicker').value);
+        await reload();
+        showToast('Платёж записан.');
+      }catch(error){showToast(error.message);}
       finally{setBusy(false);}
     });
   });
 }
+async function loadCreditPayments(month){
+  var selected=month||$('creditMonthPicker').value||moscowToday().slice(0,7);
+  $('creditMonthPicker').value=selected;
+  $('paymentList').innerHTML='<div class="empty">Загружаю платежи за '+escapeHtml(monthLabel(selected))+'…</div>';
+  var data=await api('/api/mandatory-payments?month='+encodeURIComponent(selected),{method:'GET',headers:{}});
+  renderPayments(data.payments||[]);
+}
+
 function renderOperations(operations){
   if(!operations.length){$('operationTable').innerHTML='<tr><td colspan="6" class="empty">Операций пока нет.</td></tr>';return;}
   $('operationTable').innerHTML=operations.map(function(o){
@@ -907,6 +925,8 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-view-target]'),fun
 });
 $('monthPicker').addEventListener('change',async function(){try{setBusy(true);await reload($('monthPicker').value);}catch(error){showToast(error.message);}finally{setBusy(false);}});
 $('limitMonthPicker').addEventListener('change',function(){loadLimitEditor($('limitMonthPicker').value);});
+$('creditMonthPicker').value=moscowToday().slice(0,7);
+$('creditMonthPicker').addEventListener('change',function(){loadCreditPayments($('creditMonthPicker').value).catch(function(error){showToast(error.message);});});
 $('saveLimitsButton').addEventListener('click',saveCategoryLimits);
 $('categoryDetailClose').addEventListener('click',function(){renderCategoryDetail('');window.scrollTo({top:0,behavior:'smooth'});});
 $('expenseForm').addEventListener('submit',function(event){event.preventDefault();submitForm(event.currentTarget,'/api/expense',function(){return {amount:$('expenseAmount').value,category:$('expenseCategory').value,operation_date:$('expenseDate').value};},'Расход записан.');});
@@ -945,6 +965,7 @@ initLimitPlanning();
 (async function init(){
   try{
     await reload();
+    await loadCreditPayments($('creditMonthPicker').value);
   }catch(error){if(error.message!=='Нужно войти заново.')showToast(error.message);}
 })();
 })();
