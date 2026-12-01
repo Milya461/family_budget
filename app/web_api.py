@@ -2174,6 +2174,17 @@ async def handle_web_api(path, request, env):
             amount = _number(body.get("amount"), "Сумма платежа")
             if amount <= 0:
                 raise ValueError("Сумма платежа должна быть больше нуля.")
+            payment_month = await fetch_value(
+                """
+                SELECT substr(se.event_date, 1, 7)
+                FROM mandatory_payments mp
+                JOIN salary_events se ON se.id = mp.salary_event_id
+                WHERE mp.id = ?
+                """,
+                payment_id,
+            )
+            if payment_month is None:
+                return _json({"error": "Платёж не найден."}, 404)
             telegram_id = await fetch_value(
                 "SELECT telegram_id FROM users WHERE telegram_id IS NOT NULL ORDER BY id LIMIT 1"
             )
@@ -2190,6 +2201,11 @@ async def handle_web_api(path, request, env):
                 )
             except ValueError:
                 raise ValueError("Укажи корректную дату операции.")
+            if operation_date and operation_date[:7] != payment_month:
+                raise ValueError(
+                    "Дата оплаты должна относиться к месяцу выбранного платежа. "
+                    "Переключи месяц в разделе «Кредиты» и выбери нужный платёж."
+                )
 
             result = await record_actual_payment(
                 payment_id=payment_id,
