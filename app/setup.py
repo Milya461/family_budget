@@ -18,6 +18,7 @@ CATEGORIES = {
     "Алкоголь": 0,
     "Энергетики": 0,
     "Курение": 0,
+    "Безалко": 0,
 }
 
 DEPRECATED_CATEGORIES = ("Личные покупки", "Непредвиденные")
@@ -33,6 +34,16 @@ async def ensure_categories():
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         )
+        """
+    )
+
+    # Add this category independently of the setup version so old
+    # category-reclassification migrations are not rerun.
+    await execute(
+        """
+        INSERT INTO categories (name, monthly_limit, is_active)
+        VALUES ('Безалко', 0, 1)
+        ON CONFLICT(name) DO UPDATE SET is_active = 1
         """
     )
 
