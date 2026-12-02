@@ -1228,6 +1228,18 @@ async def _apply_december_category_limits():
     )
 
 
+async def _ensure_bezalko_category():
+    """Create the Безалко category without changing any existing category limits."""
+    await execute(
+        """
+        INSERT INTO categories (name, monthly_limit, is_active)
+        VALUES (?, 0, 1)
+        ON CONFLICT(name) DO UPDATE SET is_active = 1
+        """,
+        "Безалко",
+    )
+
+
 def _previous_calendar_month(month: str) -> str:
     year, number = map(int, month.split("-"))
     return (date(year, number, 1) - timedelta(days=1)).strftime("%Y-%m")
@@ -1235,6 +1247,7 @@ def _previous_calendar_month(month: str) -> str:
 
 async def _get_month_category_limits(month: str):
     await ensure_rebalancing_tables()
+    await _ensure_bezalko_category()
     if month == "2026-12":
         await _apply_december_category_limits()
 
@@ -1369,6 +1382,7 @@ async def _save_month_category_limits(month: str, submitted):
 
 async def _dashboard(month):
     await ensure_rebalancing_tables()
+    await _ensure_bezalko_category()
 
     # Ensure planned payments exist for the current and future months in the web app.
     # Historical months are left untouched when users browse the archive.
