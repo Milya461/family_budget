@@ -171,3 +171,22 @@ def test_automatic_rebalance_preserves_manually_saved_limits(monkeypatch):
     assert result["target_month"] == "2026-12"
     assert result["categories"] == saved
     assert execute.await_count == 2
+
+def test_create_category_saves_selected_month_limit_and_default(monkeypatch):
+    monkeypatch.setattr(web_api, "get_moscow_today", lambda: __import__("datetime").date(2026, 12, 5))
+    monkeypatch.setattr(web_api, "ensure_rebalancing_tables", AsyncMock())
+    monkeypatch.setattr(web_api, "_ensure_bezalko_category", AsyncMock())
+    monkeypatch.setattr(web_api, "_apply_december_category_limits", AsyncMock())
+    monkeypatch.setattr(web_api, "fetch_one", AsyncMock(return_value=None))
+    execute = AsyncMock()
+    monkeypatch.setattr(web_api, "execute", execute)
+    monkeypatch.setattr(web_api, "fetch_value", AsyncMock(side_effect=[77, 2500]))
+
+    result = asyncio.run(web_api._create_category("  Новый   расход ", "2026-12", 2500))
+
+    assert result["success"] is True
+    assert result["category"] == {"id": 77, "name": "Новый расход", "monthly_limit": 2500}
+    assert result["month"] == "2026-12"
+    assert execute.await_count == 2
+    assert execute.await_args_list[0].args[1:] == ("Новый расход", 2500)
+    assert execute.await_args_list[1].args[1:] == ("2026-12", 77, 2500)
