@@ -1240,6 +1240,57 @@ async def _ensure_bezalko_category():
     )
 
 
+async def _create_category(name: str, month: str, monthly_limit):
+    """Create a user category and set its limit only for the selected month."""
+    current_month = get_moscow_today().strftime("%Y-%m")
+    if month < current_month:
+        raise ValueError("Прошлые месяцы доступны только для просмотра. Выбери текущий или следующий месяц.")
+
+    name = re.sub(r"\s+", " ", str(name or "")).strip()
+    if not name:
+        raise ValueError("Укажи название категории.")
+    if len(name) > 40:
+        raise ValueError("Название категории должно быть не длиннее 40 символов.")
+    amount = _number(monthly_limit, f"Лимит «{name}»")
+    if amount <= 0:
+        raise ValueError("Для новой категории укажи лимит больше нуля.")
+
+    await ensure_rebalancing_tables()
+    await _ensure_bezalko_category()
+    if month == "2026-12":
+        await _apply_december_category_limits()
+
+    existing = await fetch_one("SELECT id FROM categories WHERE name = ?", name)
+    if existing:
+        raise ValueError("Категория с таким названием уже существует.")
+    await execute(
+        "INSERT INTO categories (name, monthly_limit, is_active) VALUES (?, 0, 1)",
+        name,
+    )
+    category_id = await fetch_value(
+        "SELECT id FROM categories WHERE name = ? AND is_active = 1",
+        name,
+    )
+    if category_id is None:
+        raise RuntimeError("Не удалось создать категорию.")
+    await execute(
+        """
+        INSERT INTO monthly_category_budgets (month, category_id, monthly_limit, source)
+        VALUES (?, ?, ?, 'manual')
+        ON CONFLICT(month, category_id) DO UPDATE SET
+            monthly_limit = excluded.monthly_limit,
+            source = excluded.source
+        """,
+        month, int(category_id), amount,
+    )
+    saved = await fetch_value(
+        "SELECT monthly_limit FROM monthly_category_budgets WHERE month = ? AND category_id = ?",
+        month, int(category_id),
+    )
+    if saved is None or abs(float(saved) - amount) >= 0.005:
+        raise RuntimeError("Категория создана, но не удалось подтвердить её лимит.")
+    return {"success": True, "category": {"id": int(category_id), "name": name, "monthly_limit": amount}, "month": month}
+
 def _previous_calendar_month(month: str) -> str:
     year, number = map(int, month.split("-"))
     return (date(year, number, 1) - timedelta(days=1)).strftime("%Y-%m")
@@ -1983,6 +2034,15 @@ async def handle_web_api(path, request, env):
             )
             return _json({"month": month, "payments": payments})
 
+        if path == "/api/categories" and method == "POST":
+            body = await request.json()
+            body = body or {}
+            name = str(body.get("name") or "").strip()
+            month = str(body.get("month") or "").strip()
+            if not VALID_MONTH.fullmatch(month):
+                return _json({"error": "Укажи месяц для нового лимита."}, 400)
+            result = await _create_category(name, month, body.get("monthly_limit"))
+            return _json(result)
         if path == "/api/category-limits" and method == "GET":
             parsed = urlparse(request.url)
             params = parse_qs(parsed.query)
