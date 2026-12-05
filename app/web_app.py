@@ -39,7 +39,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .operation-forms .action-card:nth-child(2){border-right:0}
 .operation-forms .action-number{font-size:42px}
 #view-more #history{margin-top:8px}
-.bottom-nav{position:fixed;z-index:35;left:50%;transform:translateX(-50%);bottom:0;width:min(720px,100%);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(228,228,225,.97);border:1px solid var(--line);border-bottom:0;box-shadow:0 -7px 26px rgba(0,0,0,.06);backdrop-filter:blur(12px)}
+.bottom-nav{position:fixed;z-index:35;left:50%;transform:translateX(-50%);bottom:0;width:min(720px,100%);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(228,228,225,.97);border:1px solid var(--line);border-bottom:0;box-shadow:0 -7px 26px rgba(0,0,0,.06);backdrop-filter:blur(12px)}
 .bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:55px;padding:7px 3px 5px;border:0;border-top:2px solid transparent;background:transparent;color:var(--muted);font-size:9px;letter-spacing:.01em}
 .bottom-nav button .tab-icon{font-size:17px;line-height:1;color:var(--ink);font-weight:600}
 .bottom-nav button .tab-label{white-space:nowrap}
@@ -175,7 +175,7 @@ tbody tr:last-child td{border-bottom:0}
 
 /* Final responsive fixes: forms use the available width on phones. */
 .home-shortcuts{display:none!important}
-.bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+.bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
 .bottom-nav button[data-view-target="more"]{display:none!important}
 .operation-forms{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;border-bottom:1px solid var(--line)}
 .operation-forms .action-card{min-width:0;margin:0;padding:22px 20px 24px 0}
@@ -278,7 +278,7 @@ tbody tr:last-child td{border-bottom:0}
 </section>
 <section class="month-end-notice" id="monthEndNotice" aria-live="polite">
   <div><strong>Сегодня последний день месяца</strong><p>Пора установить лимиты на <span id="monthEndNoticeMonth">следующий месяц</span>.</p></div>
-  <button class="button primary" type="button" data-view-target="limits">Установить лимиты →</button>
+  <button class="button primary" id="monthEndSetLimitsButton" type="button" data-view-target="categories">Установить лимиты →</button>
 </section>
 
 <section class="stats" aria-label="Главные показатели">
@@ -326,10 +326,32 @@ tbody tr:last-child td{border-bottom:0}
 <section class="app-view" data-view="categories" id="view-categories">
 <section class="section-heading">
   <div><h2>Бюджет по категориям</h2><p>Фактические траты и месячные лимиты</p></div>
-  <div class="month-control"><label for="monthPicker" style="margin:0">Период</label><input type="month" id="monthPicker" aria-label="Выбрать месяц"></div>
+  <div class="month-control"><label for="monthPicker" style="margin:0">Месяц</label><input type="month" id="monthPicker" aria-label="Выбрать месяц категорий и лимитов"></div>
 </section>
 <section class="category-only">
 <div class="category-list" id="categoryList"><div class="empty">Загружаю категории…</div></div>
+<section class="category-management">
+  <section class="section-heading">
+    <div><h2>Добавить категорию</h2><p>Новая категория появится в списке расходов. Лимит задаётся для выбранного месяца.</p></div>
+  </section>
+  <form id="categoryCreateForm" class="form-grid" style="padding:18px 0 24px;border-bottom:1px solid var(--line)">
+    <div class="form-field"><label for="newCategoryName">Название категории</label><input id="newCategoryName" type="text" maxlength="40" placeholder="Например, Подарки" required></div>
+    <div class="form-field"><label for="newCategoryLimit">Лимит на месяц, ₽</label><input id="newCategoryLimit" type="number" min="0.01" max="1000000000" step="0.01" placeholder="Например, 3000" required></div>
+    <div class="form-field wide"><button class="button primary" id="createCategoryButton" type="submit">Добавить категорию</button></div>
+  </form>
+  <section class="section-heading">
+    <div><h2>Лимиты категорий</h2><p>Меняй суммы прямо здесь. Для прежней суммы нажми «Как в прошлом месяце».</p></div>
+  </section>
+  <section class="limit-editor">
+    <div class="limit-editor-head"><p id="limitPreviousNote">Суммы прошлого месяца показаны под названиями категорий.</p></div>
+    <div class="limit-rows" id="limitRows"><div class="empty">Загружаю лимиты…</div></div>
+    <div class="limit-total"><span>Общая сумма лимитов</span><strong id="limitTotal">—</strong></div>
+    <div class="limit-actions">
+      <button class="button primary" id="saveLimitsButton" type="button">Сохранить лимиты</button>
+      <span class="limit-status" id="limitStatus" aria-live="polite"></span>
+    </div>
+  </section>
+</section>
 <section class="category-detail" id="categoryDetail" aria-live="polite">
   <div class="category-detail-head">
     <div>
@@ -341,24 +363,6 @@ tbody tr:last-child td{border-bottom:0}
   </div>
   <div class="category-expenses" id="categoryExpenseList"><div class="empty">Расходов нет.</div></div>
 </section>
-</section>
-</section>
-
-<section class="app-view" data-view="limits" id="view-limits">
-<section class="section-heading">
-  <div><h2>Лимиты на месяц</h2><p>Установи сумму по каждой категории. Для прежней суммы нажми «Как в прошлом месяце».</p></div>
-  <div class="month-control"><label for="limitMonthPicker" style="margin:0">Месяц</label><input type="month" id="limitMonthPicker" aria-label="Месяц для установки лимитов"></div>
-</section>
-<section class="limit-editor">
-  <div class="limit-editor-head">
-    <p id="limitPreviousNote">Суммы прошлого месяца показаны под названиями категорий.</p>
-  </div>
-  <div class="limit-rows" id="limitRows"><div class="empty">Загружаю категории…</div></div>
-  <div class="limit-total"><span>Общая сумма лимитов</span><strong id="limitTotal">—</strong></div>
-  <div class="limit-actions">
-    <button class="button primary" id="saveLimitsButton" type="button">Сохранить лимиты</button>
-    <span class="limit-status" id="limitStatus" aria-live="polite"></span>
-  </div>
 </section>
 </section>
 
@@ -457,7 +461,6 @@ tbody tr:last-child td{border-bottom:0}
   <button type="button" data-view-target="credits"><span class="tab-icon">₽</span><span class="tab-label">Кредиты</span></button>
   <button type="button" data-view-target="savings"><span class="tab-icon">◉</span><span class="tab-label">Копилка</span></button>
   <button type="button" data-view-target="operations"><span class="tab-icon">＋</span><span class="tab-label">Операции</span></button>
-  <button type="button" data-view-target="limits"><span class="tab-icon">▤</span><span class="tab-label">Лимиты</span></button>
 </nav>
 <div class="footer-wave" aria-hidden="true">
 <svg viewBox="0 0 1200 170" preserveAspectRatio="none" fill="none">
@@ -529,7 +532,7 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
 function showLogin(){ $('loginOverlay').classList.add('show'); $('loginError').textContent=''; }
 
 function showView(viewName){
-  var allowed=['home','categories','credits','savings','operations','limits','more'];
+  var allowed=['home','categories','credits','savings','operations','more'];
   if(allowed.indexOf(viewName)<0)viewName='home';
   Array.prototype.forEach.call(document.querySelectorAll('.app-view'),function(view){
     var active=view.getAttribute('data-view')===viewName;
@@ -542,7 +545,7 @@ function showView(viewName){
     if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
   window.scrollTo({top:0,behavior:'auto'});
-  if(viewName==='limits')loadLimitEditor($('limitMonthPicker').value);
+  if(viewName==='categories')loadLimitEditor($('monthPicker').value);
 }
 function fillCategories(categories){
   $('expenseCategory').innerHTML='<option value="">Выбрать категорию</option>'+categories.map(function(c){return '<option value="'+escapeHtml(c.name)+'">'+escapeHtml(c.name)+'</option>';}).join('');
@@ -731,12 +734,10 @@ function monthLabel(month){
   var index=Number(parts[1])-1;
   return index>=0&&index<12?names[index]+' '+parts[0]:month;
 }
-function initLimitPlanning(){
+function initMonthEndNotice(){
   var today=moscowToday();
   var parts=today.split('-');
   var next=shiftMonth(today.slice(0,7),1);
-  $('limitMonthPicker').value=next;
-  $('limitMonthPicker').min=today.slice(0,7);
   var lastDay=new Date(Date.UTC(Number(parts[0]),Number(parts[1]),0)).getUTCDate();
   if(Number(parts[2])===lastDay){
     $('monthEndNotice').classList.add('show');
@@ -754,7 +755,7 @@ function updateLimitTotal(){
 }
 function renderLimitEditor(data){
   state.limits=data;
-  $('limitMonthPicker').value=data.month;
+  var readOnly=data.month<moscowToday().slice(0,7);
   $('limitPreviousNote').textContent='Кнопка «Как в прошлом месяце» подставляет лимит за '+monthLabel(data.previous_month)+'.';
   $('limitRows').innerHTML=(data.categories||[]).map(function(category){
     var id=Number(category.id);
@@ -763,8 +764,8 @@ function renderLimitEditor(data){
       '<div><div class="limit-row-name">'+escapeHtml(category.name)+'</div>'+
       '<div class="limit-row-previous">В прошлом месяце: '+money(previous)+'</div></div>'+
       '<div class="form-field"><label for="limitInput'+id+'">Лимит, ₽</label>'+
-      '<input id="limitInput'+id+'" type="number" min="0" step="0.01" required data-limit-input="'+id+'" value="'+Number(category.monthly_limit||0)+'"></div>'+
-      '<button class="button" type="button" data-copy-limit="'+id+'" data-previous-limit="'+previous+'">Как в прошлом месяце</button>'+
+      '<input id="limitInput'+id+'" type="number" min="0" step="0.01" required data-limit-input="'+id+'" value="'+Number(category.monthly_limit||0)+'" '+(readOnly?'disabled':'')+'></div>'+
+      '<button class="button" type="button" data-copy-limit="'+id+'" data-previous-limit="'+previous+'" '+(readOnly?'disabled':'')+'>Как в прошлом месяце</button>'+
       '</div>';
   }).join('')||'<div class="empty">Активные категории не найдены.</div>';
   Array.prototype.forEach.call($('limitRows').querySelectorAll('[data-limit-input]'),function(input){
@@ -779,16 +780,13 @@ function renderLimitEditor(data){
     });
   });
   updateLimitTotal();
-  $('limitStatus').textContent='';
+  $('saveLimitsButton').disabled=readOnly;
+  $('limitStatus').textContent=readOnly?'Прошлые месяцы доступны только для просмотра.':'';
 }
 async function loadLimitEditor(month){
-  var selected=month||$('limitMonthPicker').value||shiftMonth(moscowToday().slice(0,7),1);
+  var selected=month||$('monthPicker').value||moscowToday().slice(0,7);
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(selected)){
     $('limitStatus').textContent='Выбери корректный месяц.';
-    return;
-  }
-  if(selected<moscowToday().slice(0,7)){
-    $('limitStatus').textContent='Прошлые месяцы доступны только для просмотра.';
     return;
   }
   var requestId=++state.limitRequestId;
@@ -806,7 +804,11 @@ async function loadLimitEditor(month){
 }
 async function saveCategoryLimits(){
   if(state.busy)return;
-  var month=$('limitMonthPicker').value;
+  var month=$('monthPicker').value;
+  if(month<moscowToday().slice(0,7)){
+    $('limitStatus').textContent='Прошлые месяцы доступны только для просмотра.';
+    return;
+  }
   var inputs=$('limitRows').querySelectorAll('[data-limit-input]');
   var categories=[];
   var invalid=false;
@@ -841,6 +843,25 @@ async function saveCategoryLimits(){
   }finally{
     button.disabled=false;
   }
+}
+async function createCategory(event){
+  event.preventDefault();
+  if(state.busy)return;
+  var name=$('newCategoryName').value.trim();
+  var amount=Number($('newCategoryLimit').value);
+  var month=$('monthPicker').value;
+  if(!name){showToast('Укажи название категории.');return;}
+  if(!Number.isFinite(amount)||amount<=0){showToast('Лимит новой категории должен быть больше нуля.');return;}
+  var button=$('createCategoryButton');
+  button.disabled=true;
+  try{
+    var result=await api('/api/categories',{method:'POST',body:JSON.stringify({name:name,month:month,monthly_limit:amount})});
+    $('categoryCreateForm').reset();
+    await reload(month);
+    await loadLimitEditor(month);
+    showToast('Категория «'+result.category.name+'» добавлена.');
+  }catch(error){showToast(error.message);}
+  finally{button.disabled=false;}
 }
 function applyQuickUpdate(update){
   if(!update||!update.report||!state.data)return false;
@@ -923,11 +944,12 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-view-target]'),fun
     showView(button.getAttribute('data-view-target'));
   });
 });
-$('monthPicker').addEventListener('change',async function(){try{setBusy(true);await reload($('monthPicker').value);}catch(error){showToast(error.message);}finally{setBusy(false);}});
-$('limitMonthPicker').addEventListener('change',function(){loadLimitEditor($('limitMonthPicker').value);});
+$('monthPicker').addEventListener('change',async function(){var month=$('monthPicker').value;try{setBusy(true);await reload(month);await loadLimitEditor(month);}catch(error){showToast(error.message);}finally{setBusy(false);}});
 $('creditMonthPicker').value=moscowToday().slice(0,7);
 $('creditMonthPicker').addEventListener('change',function(){loadCreditPayments($('creditMonthPicker').value).catch(function(error){showToast(error.message);});});
 $('saveLimitsButton').addEventListener('click',saveCategoryLimits);
+$('categoryCreateForm').addEventListener('submit',createCategory);
+$('monthEndSetLimitsButton').addEventListener('click',async function(){var next=shiftMonth(moscowToday().slice(0,7),1);$('monthPicker').value=next;try{await reload(next);showView('categories');}catch(error){showToast(error.message);}});
 $('categoryDetailClose').addEventListener('click',function(){renderCategoryDetail('');window.scrollTo({top:0,behavior:'smooth'});});
 $('expenseForm').addEventListener('submit',function(event){event.preventDefault();submitForm(event.currentTarget,'/api/expense',function(){return {amount:$('expenseAmount').value,category:$('expenseCategory').value,operation_date:$('expenseDate').value};},'Расход записан.');});
 $('incomeForm').addEventListener('submit',function(event){event.preventDefault();submitForm(event.currentTarget,'/api/income',function(){return {amount:$('incomeAmount').value,description:$('incomeDescription').value,operation_date:$('incomeDate').value};},'Доход записан.');});
@@ -961,7 +983,7 @@ $('balanceForm').addEventListener('submit',function(event){event.preventDefault(
   $('expenseDate').value=today;
   $('incomeDate').value=today;
 })();
-initLimitPlanning();
+initMonthEndNotice();
 (async function init(){
   try{
     await reload();
