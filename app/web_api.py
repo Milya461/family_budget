@@ -1264,8 +1264,9 @@ async def _create_category(name: str, month: str, monthly_limit):
     if existing:
         raise ValueError("Категория с таким названием уже существует.")
     await execute(
-        "INSERT INTO categories (name, monthly_limit, is_active) VALUES (?, 0, 1)",
+        "INSERT INTO categories (name, monthly_limit, is_active) VALUES (?, ?, 1)",
         name,
+        amount,
     )
     category_id = await fetch_value(
         "SELECT id FROM categories WHERE name = ? AND is_active = 1",
