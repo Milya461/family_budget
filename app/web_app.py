@@ -278,7 +278,7 @@ tbody tr:last-child td{border-bottom:0}
 </section>
 <section class="month-end-notice" id="monthEndNotice" aria-live="polite">
   <div><strong>Сегодня последний день месяца</strong><p>Пора установить лимиты на <span id="monthEndNoticeMonth">следующий месяц</span>.</p></div>
-  <button class="button primary" id="monthEndSetLimitsButton" type="button" data-view-target="categories">Установить лимиты →</button>
+  <button class="button primary" id="monthEndSetLimitsButton" type="button">Установить лимиты →</button>
 </section>
 
 <section class="stats" aria-label="Главные показатели">
