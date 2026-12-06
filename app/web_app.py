@@ -229,6 +229,75 @@ tbody tr:last-child td{border-bottom:0}
 .operation-cancel:hover{background:#6b3833;border-color:#6b3833;color:#fff}
 @media(max-width:600px){#operationTable .operation-cancel{font-size:8px;padding:6px}}
 @media(max-width:600px){.push-enable{padding:8px 7px;font-size:8px}.daily-reminder{align-items:flex-start;flex-direction:column}.daily-reminder-actions{width:100%}.daily-reminder-actions button{flex:1}}
+
+/* Minimal monochrome interface: no decorative lines, waves or patterns. */
+:root{
+  --paper:#ffffff;--panel:#ffffff;--ink:#000000;--muted:#555555;
+  --line:transparent;--softline:transparent;--white:#ffffff;
+  --accent:#000000;--radius:0px;--shadow:none;
+}
+html,body,#appShell,main,.shell,.app-view{background:#fff!important;color:#000!important}
+body{font-family:Arial,Helvetica,sans-serif}
+*{box-shadow:none!important;border-radius:0!important}
+.topbar,.hero,.section-heading,.home-shortcuts,.stats,.stat,.mandatory-summary,
+.habit-summary,.payment-item,.table-wrap,.footer,.footer-wave,.footer-wave svg,
+.line-card,.action-card,.category-list,.category-management,.limit-editor,
+.balance-edit-panel,.category-detail,.savings-layout,.balance-layout{
+  border:0!important;box-shadow:none!important;
+}
+.wave,.footer-wave,.footer-wave svg{display:none!important}
+.hero{min-height:0!important;padding:34px 0 24px!important}
+.hero h1{color:#000!important}
+.hero-bottom p,.section-heading p,.stat .note,.payment-item p{color:#555!important}
+.bottom-nav{
+  background:#fff!important;border:0!important;box-shadow:none!important;
+  backdrop-filter:none!important;
+}
+.bottom-nav button{border:0!important;background:#fff!important;color:#555!important}
+.bottom-nav button.active{background:#000!important;color:#fff!important}
+.bottom-nav button.active .tab-icon{color:#fff!important}
+.bottom-nav button .tab-icon{color:#000!important}
+input,select,textarea{
+  background:#fff!important;color:#000!important;border:1px solid #000!important;
+  border-radius:0!important;
+}
+input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline-offset:2px}
+.button,.pill,.nav .logout{
+  border:0!important;border-radius:0!important;background:#000!important;color:#fff!important;
+}
+.button:hover,.pill:hover,.nav .logout:hover{background:#333!important;color:#fff!important}
+.button.primary,.pill.primary{background:#000!important;color:#fff!important}
+.status{border:0!important;background:#f0f0f0!important;color:#000!important}
+.status.paid{background:#000!important;color:#fff!important}
+.positive,.negative{color:#000!important}
+.stat .label,.eyebrow,label,.type{color:#333!important}
+.login-box{border:0!important;background:#fff!important}
+.overlay{background:rgba(255,255,255,.98)!important}
+.toast{background:#000!important;color:#fff!important;border:0!important}
+.footer{display:none!important}
+.credit-manager{padding:18px 0 26px}
+.credit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 34px}
+.credit-card{padding:18px 0 22px;min-width:0;border:0!important}
+.credit-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.04em;text-transform:uppercase}
+.credit-card-meta{display:flex;flex-wrap:wrap;gap:8px 22px;color:#444;font-size:11px;margin:8px 0 14px}
+.credit-card-meta strong{color:#000;font-weight:700}
+.credit-card details{margin-top:12px}
+.credit-card summary{cursor:pointer;font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.credit-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.credit-schedule{display:grid;grid-template-columns:1fr 110px auto;gap:10px;align-items:end;margin:12px 0}
+.credit-schedule label,.credit-edit-grid label{font-size:9px}
+.credit-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.credit-create{padding:12px 0 26px}
+.credit-create h3{margin:0 0 14px;font-size:16px;text-transform:uppercase}
+.credit-notes{grid-column:1/-1}
+.credit-list-empty{padding:18px 0;color:#555;font-size:12px}
+@media(max-width:680px){
+  .credit-grid{grid-template-columns:1fr;gap:10px}
+  .credit-schedule{grid-template-columns:1fr 100px}
+  .credit-schedule button{grid-column:1/-1}
+  .credit-edit-grid{grid-template-columns:1fr 1fr}
+}
+
 </style>
 </head>
 <body>
@@ -369,6 +438,26 @@ tbody tr:last-child td{border-bottom:0}
 <section class="app-view" data-view="credits" id="view-credits">
 <section class="section-heading">
   <div><h2>Кредиты</h2><p>Кредитная карта, автокредит, ипотека и обязательные платежи. Здесь можно внести фактическую оплату.</p></div>
+</section>
+<section class="credit-manager">
+  <section class="section-heading">
+    <div><h2>Мои кредиты</h2><p>Добавляй кредиты, остаток долга и график ежемесячных платежей.</p></div>
+  </section>
+  <div class="credit-grid" id="creditList"><div class="credit-list-empty">Загружаю кредиты…</div></div>
+  <section class="credit-create">
+    <h3>Добавить кредит</h3>
+    <form id="creditCreateForm" class="form-grid">
+      <div class="form-field"><label for="creditName">Название кредита</label><input id="creditName" name="name" maxlength="80" placeholder="Например, Автокредит" required></div>
+      <div class="form-field"><label for="creditLender">Банк / организация</label><input id="creditLender" name="lender" maxlength="80" placeholder="Название банка"></div>
+      <div class="form-field"><label for="creditOriginal">Сумма кредита, ₽</label><input id="creditOriginal" name="original_amount" type="number" min="0" step="0.01" placeholder="0"></div>
+      <div class="form-field"><label for="creditRemaining">Остаток долга, ₽</label><input id="creditRemaining" name="remaining_balance" type="number" min="0" step="0.01" placeholder="0"></div>
+      <div class="form-field"><label for="creditRate">Ставка, % годовых</label><input id="creditRate" name="interest_rate" type="number" min="0" max="100" step="0.01" placeholder="Необязательно"></div>
+      <div class="form-field"><label for="creditMonthly">Ежемесячный платёж, ₽</label><input id="creditMonthly" name="monthly_payment" type="number" min="0.01" step="0.01" placeholder="Например, 15000" required></div>
+      <div class="form-field"><label for="creditDay">День платежа</label><select id="creditDay" name="payment_day"><option value="1" >1-е число</option><option value="2" >2-е число</option><option value="3" >3-е число</option><option value="4" >4-е число</option><option value="5" >5-е число</option><option value="6" >6-е число</option><option value="7" >7-е число</option><option value="8" >8-е число</option><option value="9" >9-е число</option><option value="10" selected>10-е число</option><option value="11" >11-е число</option><option value="12" >12-е число</option><option value="13" >13-е число</option><option value="14" >14-е число</option><option value="15" >15-е число</option><option value="16" >16-е число</option><option value="17" >17-е число</option><option value="18" >18-е число</option><option value="19" >19-е число</option><option value="20" >20-е число</option><option value="21" >21-е число</option><option value="22" >22-е число</option><option value="23" >23-е число</option><option value="24" >24-е число</option><option value="25" >25-е число</option><option value="26" >26-е число</option><option value="27" >27-е число</option><option value="28" >28-е число</option><option value="29" >29-е число</option><option value="30" >30-е число</option><option value="31" >31-е число</option></select></div>
+      <div class="form-field credit-notes"><label for="creditNotes">Комментарий</label><input id="creditNotes" name="notes" maxlength="300" placeholder="Необязательно"></div>
+      <div class="form-field wide"><button class="button primary" type="submit">Добавить кредит</button></div>
+    </form>
+  </section>
 </section>
 <section class="section-heading" id="payments">
   <div><h2>Обязательные платежи</h2><p>Выбери месяц, чтобы посмотреть и внести оплаты за него. Просроченные платежи остаются в своём месяце и не переносятся на следующий.</p></div>
@@ -546,6 +635,7 @@ function showView(viewName){
   });
   window.scrollTo({top:0,behavior:'auto'});
   if(viewName==='categories')loadLimitEditor($('monthPicker').value);
+  if(viewName==='credits'){loadCredits().catch(function(error){showToast(error.message);});loadCreditPayments($('creditMonthPicker').value).catch(function(error){showToast(error.message);});}
 }
 function fillCategories(categories){
   $('expenseCategory').innerHTML='<option value="">Выбрать категорию</option>'+categories.map(function(c){return '<option value="'+escapeHtml(c.name)+'">'+escapeHtml(c.name)+'</option>';}).join('');
@@ -625,6 +715,103 @@ async function renderCategoryDetail(categoryName){
     $('categoryExpenseList').innerHTML='<div class="empty">Не удалось загрузить расходы. Попробуй ещё раз.</div>';
     showToast(error.message);
   }
+}
+function renderCredits(credits){
+  if(!credits.length){
+    $('creditList').innerHTML='<div class="credit-list-empty">Кредитов пока нет. Добавь первый кредит ниже.</div>';
+    return;
+  }
+  $('creditList').innerHTML=credits.map(function(c){
+    var schedules=(c.schedules||[]).map(function(s){
+      return '<form class="credit-schedule" data-credit-schedule="'+Number(s.id)+'" data-credit-id="'+Number(c.id)+'">'+
+        '<div class="form-field"><label>Ежемесячный платёж, ₽</label><input name="monthly_payment" type="number" min="0.01" step="0.01" value="'+Number(s.monthly_payment||0)+'" required></div>'+
+        '<div class="form-field"><label>День платежа</label><select name="payment_day">'+Array.from({length:31},function(_,i){var day=i+1;return '<option value="'+day+'" '+(day===Number(s.payment_day)?'selected':'')+'>'+day+'-е</option>';}).join('')+'</select></div>'+
+        '<button class="button" type="submit">Сохранить</button></form>';
+    }).join('');
+    var rate=c.interest_rate==null?'—':numberFormat.format(Number(c.interest_rate))+'%';
+    return '<article class="credit-card"><h3>'+escapeHtml(c.name)+'</h3>'+
+      '<div class="credit-card-meta"><span>'+escapeHtml(c.lender||'Банк не указан')+'</span>'+
+      '<span>Остаток: <strong>'+money(c.remaining_balance)+'</strong></span>'+
+      '<span>Сумма кредита: <strong>'+money(c.original_amount)+'</strong></span>'+
+      '<span>Ставка: <strong>'+rate+'</strong></span></div>'+
+      '<details><summary>Настроить кредит и платежи</summary>'+
+      '<form class="credit-edit-grid" data-credit-details="'+Number(c.id)+'">'+
+      '<div class="form-field"><label>Банк / организация</label><input name="lender" maxlength="80" value="'+escapeHtml(c.lender||'')+'"></div>'+
+      '<div class="form-field"><label>Сумма кредита, ₽</label><input name="original_amount" type="number" min="0" step="0.01" value="'+Number(c.original_amount||0)+'"></div>'+
+      '<div class="form-field"><label>Остаток долга, ₽</label><input name="remaining_balance" type="number" min="0" step="0.01" value="'+Number(c.remaining_balance||0)+'"></div>'+
+      '<div class="form-field"><label>Ставка, %</label><input name="interest_rate" type="number" min="0" max="100" step="0.01" value="'+(c.interest_rate==null?'':Number(c.interest_rate))+'"></div>'+
+      '<div class="form-field credit-notes"><label>Комментарий</label><input name="notes" maxlength="300" value="'+escapeHtml(c.notes||'')+'"></div>'+
+      '<div class="form-field wide"><button class="button primary" type="submit">Сохранить данные кредита</button></div></form>'+
+      '<div><label>График ежемесячных платежей</label>'+(schedules||'<div class="credit-list-empty">График пока не задан.</div>')+'</div>'+
+      '<form class="credit-schedule" data-credit-new-schedule="'+Number(c.id)+'">'+
+      '<div class="form-field"><label>Добавить платёж, ₽</label><input name="monthly_payment" type="number" min="0.01" step="0.01" placeholder="Сумма" required></div>'+
+      '<div class="form-field"><label>День платежа</label><select name="payment_day">'+Array.from({length:31},function(_,i){return '<option value="'+(i+1)+'">'+(i+1)+'-е</option>';}).join('')+'</select></div>'+
+      '<button class="button" type="submit">Добавить дату</button></form>'+
+      '<div class="credit-actions"><button class="button" type="button" data-credit-delete="'+Number(c.id)+'">Удалить кредит</button></div>'+
+      '</details></article>';
+  }).join('');
+}
+async function loadCredits(){
+  $('creditList').innerHTML='<div class="credit-list-empty">Загружаю кредиты…</div>';
+  var data=await api('/api/credits',{method:'GET',headers:{}});
+  renderCredits(data.credits||[]);
+}
+function initCreditForms(){
+  $('creditCreateForm').addEventListener('submit',async function(event){
+    event.preventDefault();
+    var form=event.currentTarget;
+    var value=function(name){return form.querySelector('[name="'+name+'"]').value;};
+    try{
+      setBusy(true);
+      await api('/api/credits',{method:'POST',body:JSON.stringify({
+        name:value('name'),lender:value('lender'),original_amount:value('original_amount')||0,
+        remaining_balance:value('remaining_balance')||0,interest_rate:value('interest_rate'),
+        monthly_payment:value('monthly_payment'),payment_day:value('payment_day'),notes:value('notes')
+      })});
+      form.reset();$('creditDay').value='10';
+      await loadCredits();await loadCreditPayments($('creditMonthPicker').value);
+    await loadCredits();await reload();
+      showToast('Кредит добавлен.');
+    }catch(error){showToast(error.message);}
+    finally{setBusy(false);}
+  });
+  $('creditList').addEventListener('submit',async function(event){
+    var form=event.target;
+    if(!form.matches('[data-credit-details],[data-credit-schedule],[data-credit-new-schedule]'))return;
+    event.preventDefault();
+    var value=function(name){var field=form.querySelector('[name="'+name+'"]');return field?field.value:'';};
+    try{
+      setBusy(true);
+      if(form.hasAttribute('data-credit-details')){
+        await api('/api/credits/update',{method:'POST',body:JSON.stringify({
+          credit_id:Number(form.getAttribute('data-credit-details')),lender:value('lender'),
+          original_amount:value('original_amount'),remaining_balance:value('remaining_balance'),
+          interest_rate:value('interest_rate'),notes:value('notes')
+        })});
+      }else{
+        await api('/api/credits/schedule',{method:'POST',body:JSON.stringify({
+          credit_id:Number(form.getAttribute('data-credit-id')||form.getAttribute('data-credit-new-schedule')),
+          schedule_id:form.getAttribute('data-credit-schedule')||undefined,
+          monthly_payment:value('monthly_payment'),payment_day:value('payment_day')
+        })});
+      }
+      await loadCredits();await loadCreditPayments($('creditMonthPicker').value);await reload();
+      showToast('Изменения сохранены.');
+    }catch(error){showToast(error.message);}
+    finally{setBusy(false);}
+  });
+  $('creditList').addEventListener('click',async function(event){
+    var button=event.target.closest('[data-credit-delete]');
+    if(!button)return;
+    if(!window.confirm('Удалить этот кредит из списка? История уже внесённых платежей сохранится.'))return;
+    try{
+      setBusy(true);
+      await api('/api/credits/delete',{method:'POST',body:JSON.stringify({credit_id:Number(button.getAttribute('data-credit-delete'))})});
+      await loadCredits();await loadCreditPayments($('creditMonthPicker').value);await reload();
+      showToast('Кредит удалён.');
+    }catch(error){showToast(error.message);}
+    finally{setBusy(false);}
+  });
 }
 function renderPayments(payments){
   if(!payments.length){$('paymentList').innerHTML='<div class="empty">В базе нет обязательных платежей за выбранный месяц.</div>';return;}
@@ -984,6 +1171,7 @@ $('balanceForm').addEventListener('submit',function(event){event.preventDefault(
   $('incomeDate').value=today;
 })();
 initMonthEndNotice();
+initCreditForms();
 (async function init(){
   try{
     await reload();
