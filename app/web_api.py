@@ -1481,8 +1481,14 @@ async def _get_credits():
                 "id": credit_id,
                 "name": row["name"],
                 "lender": row.get("lender") or "",
-                "original_amount": float(row.get("original_amount") or 0),
-                "remaining_balance": float(row.get("remaining_balance") or 0),
+                "original_amount": (
+                    None if row.get("original_amount") is None
+                    else float(row.get("original_amount"))
+                ),
+                "remaining_balance": (
+                    None if row.get("remaining_balance") is None
+                    else float(row.get("remaining_balance"))
+                ),
                 "interest_rate": row.get("interest_rate"),
                 "notes": row.get("notes") or "",
                 "schedules": [],
