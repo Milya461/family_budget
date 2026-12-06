@@ -503,6 +503,7 @@ async def get_monthly_report(
         """
         SELECT
             mp.payment_name,
+            mp.debt_id,
             COALESCE(mp.actual_amount, 0) AS actual_amount
         FROM mandatory_payments mp
         JOIN salary_events se ON se.id = mp.salary_event_id
@@ -513,28 +514,32 @@ async def get_monthly_report(
         month,
     )
 
-    mandatory_totals = {
-        "Кредитная карта": 0.0,
-        "Кредит на машину": 0.0,
-        "Ипотека": 0.0,
-        "Коммунальные услуги": 0.0,
-    }
+    credit_expenses = 0.0
+    mortgage_expenses = 0.0
+    utilities_expenses = 0.0
+    other_mandatory_expenses = 0.0
 
     for row in mandatory_payment_rows:
-        payment_name = str(row.get("payment_name") or "")
+        payment_name = str(row.get("payment_name") or "").casefold()
         amount = float(row.get("actual_amount") or 0)
-        if payment_name in mandatory_totals:
-            mandatory_totals[payment_name] += amount
+        if "ипотек" in payment_name:
+            mortgage_expenses += amount
+        elif "коммунал" in payment_name:
+            utilities_expenses += amount
+        elif row.get("debt_id") is not None:
+            credit_expenses += amount
+        else:
+            other_mandatory_expenses += amount
 
-    credit_expenses = round(
-        mandatory_totals["Кредитная карта"]
-        + mandatory_totals["Кредит на машину"],
-        2,
-    )
-    mortgage_expenses = round(mandatory_totals["Ипотека"], 2)
-    utilities_expenses = round(mandatory_totals["Коммунальные услуги"], 2)
+    credit_expenses = round(credit_expenses, 2)
+    mortgage_expenses = round(mortgage_expenses, 2)
+    utilities_expenses = round(utilities_expenses, 2)
+    other_mandatory_expenses = round(other_mandatory_expenses, 2)
     mandatory_expenses = round(
-        credit_expenses + mortgage_expenses + utilities_expenses,
+        credit_expenses
+        + mortgage_expenses
+        + utilities_expenses
+        + other_mandatory_expenses,
         2,
     )
 
@@ -744,6 +749,7 @@ async def get_monthly_report(
         "credit_expenses": credit_expenses,
         "mortgage_expenses": mortgage_expenses,
         "utilities_expenses": utilities_expenses,
+        "other_mandatory_expenses": other_mandatory_expenses,
         "mandatory_expenses": mandatory_expenses,
         "debt_expenses": (
             credit_expenses
