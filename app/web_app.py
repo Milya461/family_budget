@@ -256,7 +256,7 @@ body{font-family:Arial,Helvetica,sans-serif}
 .bottom-nav button{border:0!important;background:#fff!important;color:#555!important}
 .bottom-nav button.active{background:#000!important;color:#fff!important}
 .bottom-nav button.active .tab-icon{color:#fff!important}
-.bottom-nav button .tab-icon{color:#000!important}
+.bottom-nav button .tab-icon{display:none!important}
 input,select,textarea{
   background:#fff!important;color:#000!important;border:1px solid #000!important;
   border-radius:0!important;
@@ -473,7 +473,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 </section>
 <section class="savings-layout">
 <div class="line-card">
-      <h3>🐷 Копилка</h3><p class="sub">Пополняйте на выбранную вами сумму. Автоматический выбор суммы для этого действия не используется.</p>
+      <h3>Копилка</h3><p class="sub">Пополняйте на выбранную вами сумму. Автоматический выбор суммы для этого действия не используется.</p>
       <div class="metric-line"><span>Накоплено всего</span><strong id="savingsAmountLarge">—</strong></div>
       <div class="metric-line"><span>Цель месяца</span><strong id="savingsTarget">—</strong></div>
       <div class="metric-line"><span>До цели осталось</span><strong id="savingsRemaining">—</strong></div>
@@ -726,7 +726,7 @@ function renderCredits(credits){
       return '<form class="credit-schedule" data-credit-schedule="'+Number(s.id)+'" data-credit-id="'+Number(c.id)+'">'+
         '<div class="form-field"><label>Ежемесячный платёж, ₽</label><input name="monthly_payment" type="number" min="0.01" step="0.01" value="'+Number(s.monthly_payment||0)+'" required></div>'+
         '<div class="form-field"><label>День платежа</label><select name="payment_day">'+Array.from({length:31},function(_,i){var day=i+1;return '<option value="'+day+'" '+(day===Number(s.payment_day)?'selected':'')+'>'+day+'-е</option>';}).join('')+'</select></div>'+
-        '<button class="button" type="submit">Сохранить</button></form>';
+        '<button class="button" type="submit">Сохранить</button><button class="button" type="button" data-credit-schedule-delete="'+Number(s.id)+'">Убрать дату</button></form>';
     }).join('');
     var rate=c.interest_rate==null?'—':numberFormat.format(Number(c.interest_rate))+'%';
     return '<article class="credit-card"><h3>'+escapeHtml(c.name)+'</h3>'+
@@ -801,6 +801,18 @@ function initCreditForms(){
     finally{setBusy(false);}
   });
   $('creditList').addEventListener('click',async function(event){
+    var scheduleButton=event.target.closest('[data-credit-schedule-delete]');
+    if(scheduleButton){
+      if(!window.confirm('Убрать этот ежемесячный платёж из графика? Уже оплаченные записи сохранятся.'))return;
+      try{
+        setBusy(true);
+        await api('/api/credits/schedule/delete',{method:'POST',body:JSON.stringify({schedule_id:Number(scheduleButton.getAttribute('data-credit-schedule-delete'))})});
+        await loadCredits();await loadCreditPayments($('creditMonthPicker').value);await reload();
+        showToast('Платёж удалён из графика.');
+      }catch(error){showToast(error.message);}
+      finally{setBusy(false);}
+      return;
+    }
     var button=event.target.closest('[data-credit-delete]');
     if(!button)return;
     if(!window.confirm('Удалить этот кредит из списка? История уже внесённых платежей сохранится.'))return;
