@@ -1432,6 +1432,24 @@ async def _save_month_category_limits(month: str, submitted):
     }
 
 
+async def _refresh_credit_schedule_payments(debt_id):
+    current_month = get_moscow_today().strftime("%Y-%m")
+    await execute(
+        """
+        DELETE FROM mandatory_payments
+        WHERE debt_id = ?
+          AND status != 'paid'
+          AND salary_event_id IN (
+              SELECT id FROM salary_events
+              WHERE event_date >= ?
+          )
+        """,
+        debt_id,
+        current_month + "-01",
+    )
+    await ensure_month_mandatory_payments(current_month)
+
+
 async def _get_credits():
     await ensure_credit_tables()
     rows = await fetch_all(
@@ -1526,6 +1544,7 @@ async def _create_credit(body):
         """,
         debt_id, monthly, day,
     )
+    await _refresh_credit_schedule_payments(debt_id)
     return {"success": True, "credit_id": int(debt_id)}
 
 
@@ -1605,6 +1624,7 @@ async def _save_credit_schedule(body):
             """,
             debt_id, monthly, day,
         )
+    await _refresh_credit_schedule_payments(debt_id)
     return {"success": True}
 
 
@@ -1616,6 +1636,7 @@ async def _delete_credit(body):
         raise ValueError("Не удалось определить кредит.")
     await execute("UPDATE debts SET is_active = 0 WHERE id = ?", debt_id)
     await execute("UPDATE credit_schedules SET is_active = 0 WHERE debt_id = ?", debt_id)
+    await _refresh_credit_schedule_payments(debt_id)
     return {"success": True}
 
 
@@ -1625,7 +1646,10 @@ async def _delete_credit_schedule(body):
         schedule_id = int(body.get("schedule_id"))
     except (TypeError, ValueError):
         raise ValueError("Не удалось определить платёж.")
+    debt_id = await fetch_value("SELECT debt_id FROM credit_schedules WHERE id = ?", schedule_id)
     await execute("UPDATE credit_schedules SET is_active = 0 WHERE id = ?", schedule_id)
+    if debt_id is not None:
+        await _refresh_credit_schedule_payments(int(debt_id))
     return {"success": True}
 
 
@@ -2235,6 +2259,8 @@ async def handle_web_api(path, request, env):
             month = (params.get("month") or [get_moscow_today().strftime("%Y-%m")])[0]
             if not VALID_MONTH.fullmatch(month):
                 return _json({"error": "Некорректный месяц."}, 400)
+            if month >= get_moscow_today().strftime("%Y-%m"):
+                await ensure_month_mandatory_payments(month)
             payments = await fetch_all(
                 """
                 SELECT
