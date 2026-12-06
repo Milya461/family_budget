@@ -3,7 +3,7 @@ WEB_APP_HTML = r'''<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#e4e4e1">
+<meta name="theme-color" content="#ffffff">
 <meta name="description" content="Семейный бюджет: реальные остатки, расходы, обязательные платежи и копилка.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
