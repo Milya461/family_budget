@@ -419,16 +419,7 @@ async def get_nearest_unpaid_payment(
             row["planned_day"],
         )
 
-        if payment_name == "Кредит на машину":
-            if today.day < 10:
-                if due_date.day != 10:
-                    continue
-            elif today.day < 25:
-                if due_date.day != 25:
-                    continue
-            else:
-                if due_date <= today or due_date.day != 10:
-                    continue
+        # Use the editable due date for every credit; no loan has a hardcoded day.
 
         if due_date < today:
             continue
