@@ -110,3 +110,25 @@ VALUES ('monthly_savings_target', '23000');
 
 INSERT OR IGNORE INTO bot_settings (key, value)
 VALUES ('currency', 'RUB');
+
+
+CREATE TABLE IF NOT EXISTS credit_accounts (
+    debt_id INTEGER PRIMARY KEY,
+    lender TEXT NOT NULL DEFAULT '',
+    original_amount REAL NOT NULL DEFAULT 0,
+    remaining_balance REAL NOT NULL DEFAULT 0,
+    interest_rate REAL,
+    notes TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (debt_id) REFERENCES debts(id)
+);
+
+CREATE TABLE IF NOT EXISTS credit_schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    debt_id INTEGER NOT NULL,
+    monthly_payment REAL NOT NULL,
+    payment_day INTEGER NOT NULL DEFAULT 10,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (debt_id) REFERENCES debts(id),
+    UNIQUE (debt_id, payment_day)
+);
