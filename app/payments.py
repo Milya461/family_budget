@@ -15,7 +15,16 @@ MOSCOW_TIMEZONE = timezone(timedelta(hours=3))
 
 
 PAYMENT_PLANS = {
-    25: [("Коммунальные услуги", 10000)],
+    10: [
+        ("Кредитная карта", 18000),
+        ("Кредитка Озон", 3000),
+        ("Кредит на машину", 15000),
+    ],
+    25: [
+        ("Кредит на машину", 15000),
+        ("Ипотека", 9000),
+        ("Коммунальные услуги", 10000),
+    ],
 }
 
 
@@ -92,25 +101,9 @@ def _scheduled_date(event_date: str, planned_day: int) -> date:
 
 
 async def get_planned_payments(day: int):
-    await ensure_credit_tables()
-    rows = await fetch_all(
-        """
-        SELECT d.name, cs.monthly_payment
-        FROM credit_schedules cs
-        JOIN debts d ON d.id = cs.debt_id
-        WHERE cs.payment_day = ?
-          AND cs.is_active = 1
-          AND d.is_active = 1
-        ORDER BY d.id, cs.id
-        """,
-        day,
-    )
-    result = [
-        (row["name"], float(row["monthly_payment"]))
-        for row in rows
-    ]
-    result.extend(PAYMENT_PLANS.get(day, []))
-    return result
+    # Kept pure for callers and unit tests; editable schedules are merged
+    # inside ensure_month_mandatory_payments.
+    return PAYMENT_PLANS.get(day, [])
 
 
 async def get_income_plan(day: int):
@@ -256,10 +249,18 @@ async def ensure_month_mandatory_payments(month: str):
     result = []
 
     await ensure_credit_tables()
-    scheduled_days = await fetch_all(
-        "SELECT DISTINCT payment_day FROM credit_schedules WHERE is_active = 1"
+    schedules = await fetch_all(
+        """
+        SELECT d.name, cs.monthly_payment, cs.payment_day
+        FROM credit_schedules cs
+        JOIN debts d ON d.id = cs.debt_id
+        WHERE cs.is_active = 1 AND d.is_active = 1
+        ORDER BY d.id, cs.id
+        """
     )
-    days = sorted({10, 25, *(int(row["payment_day"]) for row in scheduled_days)})
+    scheduled_days = {int(row["payment_day"]) for row in schedules}
+    scheduled_names = {row["name"] for row in schedules}
+    days = sorted({10, 25, *scheduled_days})
     for day in days:
         actual_day = min(day, last_day)
         event_date = date(
@@ -327,9 +328,17 @@ async def ensure_month_mandatory_payments(month: str):
                     event_id,
                 )
 
-        for payment_name, planned_amount in (
-            await get_planned_payments(day)
-        ):
+        planned_payments = [
+            (name, amount)
+            for name, amount in await get_planned_payments(day)
+            if name not in scheduled_names
+        ]
+        planned_payments.extend(
+            (row["name"], float(row["monthly_payment"]))
+            for row in schedules
+            if int(row["payment_day"]) == day
+        )
+        for payment_name, planned_amount in planned_payments:
             payment_id = await create_mandatory_payment(
                 salary_event_id=event_id,
                 payment_name=payment_name,
