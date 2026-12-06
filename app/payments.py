@@ -28,6 +28,62 @@ PAYMENT_PLANS = {
 }
 
 
+async def ensure_credit_tables():
+    await execute(
+        """
+        CREATE TABLE IF NOT EXISTS credit_accounts (
+            debt_id INTEGER PRIMARY KEY,
+            lender TEXT NOT NULL DEFAULT '',
+            original_amount REAL NOT NULL DEFAULT 0,
+            remaining_balance REAL NOT NULL DEFAULT 0,
+            interest_rate REAL,
+            notes TEXT NOT NULL DEFAULT '',
+            FOREIGN KEY (debt_id) REFERENCES debts(id)
+        )
+        """
+    )
+    await execute(
+        """
+        CREATE TABLE IF NOT EXISTS credit_schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            debt_id INTEGER NOT NULL,
+            monthly_payment REAL NOT NULL,
+            payment_day INTEGER NOT NULL DEFAULT 10,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (debt_id) REFERENCES debts(id),
+            UNIQUE (debt_id, payment_day)
+        )
+        """
+    )
+
+    # Preserve the existing household schedule in the original app.
+    # A standalone copy starts with no debts, so these inserts add nothing there.
+    defaults = (
+        ("Кредитная карта", 18000, 10),
+        ("Кредитка Озон", 3000, 10),
+        ("Кредит на машину", 15000, 10),
+        ("Кредит на машину", 15000, 25),
+        ("Ипотека", 9000, 25),
+    )
+    for name, amount, day in defaults:
+        debt_id = await fetch_value(
+            "SELECT id FROM debts WHERE name = ? AND is_active = 1",
+            name,
+        )
+        if debt_id is not None:
+            await execute(
+                """
+                INSERT OR IGNORE INTO credit_schedules
+                    (debt_id, monthly_payment, payment_day, is_active)
+                VALUES (?, ?, ?, 1)
+                """,
+                debt_id,
+                amount,
+                day,
+            )
+
+
 def get_moscow_today() -> date:
     return datetime.now(MOSCOW_TIMEZONE).date()
 
@@ -45,7 +101,25 @@ def _scheduled_date(event_date: str, planned_day: int) -> date:
 
 
 async def get_planned_payments(day: int):
-    return PAYMENT_PLANS.get(day, [])
+    await ensure_credit_tables()
+    rows = await fetch_all(
+        """
+        SELECT d.name, cs.monthly_payment
+        FROM credit_schedules cs
+        JOIN debts d ON d.id = cs.debt_id
+        WHERE cs.payment_day = ?
+          AND cs.is_active = 1
+          AND d.is_active = 1
+        ORDER BY d.id, cs.id
+        """,
+        day,
+    )
+    result = [
+        (row["name"], float(row["monthly_payment"]))
+        for row in rows
+    ]
+    result.extend(PAYMENT_PLANS.get(day, []))
+    return result
 
 
 async def get_income_plan(day: int):
@@ -190,7 +264,12 @@ async def ensure_month_mandatory_payments(month: str):
     last_day = calendar.monthrange(year, month_number)[1]
     result = []
 
-    for day in (10, 25):
+    await ensure_credit_tables()
+    scheduled_days = await fetch_all(
+        "SELECT DISTINCT payment_day FROM credit_schedules WHERE is_active = 1"
+    )
+    days = sorted({10, 25, *(int(row["payment_day"]) for row in scheduled_days)})
+    for day in days:
         actual_day = min(day, last_day)
         event_date = date(
             year,
