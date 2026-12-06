@@ -731,14 +731,14 @@ function renderCredits(credits){
     var rate=c.interest_rate==null?'—':numberFormat.format(Number(c.interest_rate))+'%';
     return '<article class="credit-card"><h3>'+escapeHtml(c.name)+'</h3>'+
       '<div class="credit-card-meta"><span>'+escapeHtml(c.lender||'Банк не указан')+'</span>'+
-      '<span>Остаток: <strong>'+money(c.remaining_balance)+'</strong></span>'+
-      '<span>Сумма кредита: <strong>'+money(c.original_amount)+'</strong></span>'+
+      '<span>Остаток: <strong>'+(c.remaining_balance==null?'Не указан':money(c.remaining_balance))+'</strong></span>'+
+      '<span>Сумма кредита: <strong>'+(c.original_amount==null?'Не указана':money(c.original_amount))+'</strong></span>'+
       '<span>Ставка: <strong>'+rate+'</strong></span></div>'+
       '<details><summary>Настроить кредит и платежи</summary>'+
       '<form class="credit-edit-grid" data-credit-details="'+Number(c.id)+'">'+
       '<div class="form-field"><label>Банк / организация</label><input name="lender" maxlength="80" value="'+escapeHtml(c.lender||'')+'"></div>'+
-      '<div class="form-field"><label>Сумма кредита, ₽</label><input name="original_amount" type="number" min="0" step="0.01" value="'+Number(c.original_amount||0)+'"></div>'+
-      '<div class="form-field"><label>Остаток долга, ₽</label><input name="remaining_balance" type="number" min="0" step="0.01" value="'+Number(c.remaining_balance||0)+'"></div>'+
+      '<div class="form-field"><label>Сумма кредита, ₽</label><input name="original_amount" type="number" min="0" step="0.01" value="'+(c.original_amount==null?'':Number(c.original_amount))+'"></div>'+
+      '<div class="form-field"><label>Остаток долга, ₽</label><input name="remaining_balance" type="number" min="0" step="0.01" value="'+(c.remaining_balance==null?'':Number(c.remaining_balance))+'"></div>'+
       '<div class="form-field"><label>Ставка, %</label><input name="interest_rate" type="number" min="0" max="100" step="0.01" value="'+(c.interest_rate==null?'':Number(c.interest_rate))+'"></div>'+
       '<div class="form-field credit-notes"><label>Комментарий</label><input name="notes" maxlength="300" value="'+escapeHtml(c.notes||'')+'"></div>'+
       '<div class="form-field wide"><button class="button primary" type="submit">Сохранить данные кредита</button></div></form>'+
