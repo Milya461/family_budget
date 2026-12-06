@@ -298,6 +298,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
   .credit-edit-grid{grid-template-columns:1fr 1fr}
 }
 
+
+/* Вертикальные разделители нижней навигации. */
+.bottom-nav button + button{border-left:1px solid #000!important}
 </style>
 </head>
 <body>
@@ -441,29 +444,24 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 </section>
 <section class="credit-manager">
   <section class="section-heading">
-    <div><h2>Мои кредиты</h2><p>Добавляй кредиты, остаток долга и график ежемесячных платежей.</p></div>
+    <div><h2>Мои кредиты</h2><p>Актуальные кредиты и их ежемесячные платежи.</p></div>
   </section>
   <div class="credit-grid" id="creditList"><div class="credit-list-empty">Загружаю кредиты…</div></div>
-  <section class="credit-create">
-    <h3>Добавить кредит</h3>
-    <form id="creditCreateForm" class="form-grid">
-      <div class="form-field"><label for="creditName">Название кредита</label><input id="creditName" name="name" maxlength="80" placeholder="Например, Автокредит" required></div>
-      <div class="form-field"><label for="creditLender">Банк / организация</label><input id="creditLender" name="lender" maxlength="80" placeholder="Название банка"></div>
-      <div class="form-field"><label for="creditOriginal">Сумма кредита, ₽</label><input id="creditOriginal" name="original_amount" type="number" min="0" step="0.01" placeholder="0"></div>
-      <div class="form-field"><label for="creditRemaining">Остаток долга, ₽</label><input id="creditRemaining" name="remaining_balance" type="number" min="0" step="0.01" placeholder="0"></div>
-      <div class="form-field"><label for="creditRate">Ставка, % годовых</label><input id="creditRate" name="interest_rate" type="number" min="0" max="100" step="0.01" placeholder="Необязательно"></div>
-      <div class="form-field"><label for="creditMonthly">Ежемесячный платёж, ₽</label><input id="creditMonthly" name="monthly_payment" type="number" min="0.01" step="0.01" placeholder="Например, 15000" required></div>
-      <div class="form-field"><label for="creditDay">День платежа</label><select id="creditDay" name="payment_day"><option value="1" >1-е число</option><option value="2" >2-е число</option><option value="3" >3-е число</option><option value="4" >4-е число</option><option value="5" >5-е число</option><option value="6" >6-е число</option><option value="7" >7-е число</option><option value="8" >8-е число</option><option value="9" >9-е число</option><option value="10" selected>10-е число</option><option value="11" >11-е число</option><option value="12" >12-е число</option><option value="13" >13-е число</option><option value="14" >14-е число</option><option value="15" >15-е число</option><option value="16" >16-е число</option><option value="17" >17-е число</option><option value="18" >18-е число</option><option value="19" >19-е число</option><option value="20" >20-е число</option><option value="21" >21-е число</option><option value="22" >22-е число</option><option value="23" >23-е число</option><option value="24" >24-е число</option><option value="25" >25-е число</option><option value="26" >26-е число</option><option value="27" >27-е число</option><option value="28" >28-е число</option><option value="29" >29-е число</option><option value="30" >30-е число</option><option value="31" >31-е число</option></select></div>
-      <div class="form-field credit-notes"><label for="creditNotes">Комментарий</label><input id="creditNotes" name="notes" maxlength="300" placeholder="Необязательно"></div>
-      <div class="form-field wide"><button class="button primary" type="submit">Добавить кредит</button></div>
-    </form>
-  </section>
 </section>
 <section class="section-heading" id="payments">
   <div><h2>Обязательные платежи</h2><p>Выбери месяц, чтобы посмотреть и внести оплаты за него. Просроченные платежи остаются в своём месяце и не переносятся на следующий.</p></div>
   <div class="month-control"><input id="creditMonthPicker" type="month" aria-label="Месяц обязательных платежей"></div>
 </section>
 <section class="payment-list" id="paymentList"><div class="empty">Загружаю платежи…</div></section>
+<section class="credit-create">
+  <h3>Добавить кредит</h3>
+  <form id="creditCreateForm" class="form-grid">
+    <div class="form-field"><label for="creditName">Название кредита</label><input id="creditName" name="name" maxlength="80" placeholder="Например, Автокредит" required></div>
+    <div class="form-field"><label for="creditMonthly">Ежемесячный платёж, ₽</label><input id="creditMonthly" name="monthly_payment" type="number" min="0.01" step="0.01" placeholder="Например, 15000" required></div>
+    <div class="form-field"><label for="creditDay">Дата платежа</label><select id="creditDay" name="payment_day"><option value="1" >1-е число</option><option value="2" >2-е число</option><option value="3" >3-е число</option><option value="4" >4-е число</option><option value="5" >5-е число</option><option value="6" >6-е число</option><option value="7" >7-е число</option><option value="8" >8-е число</option><option value="9" >9-е число</option><option value="10" selected>10-е число</option><option value="11" >11-е число</option><option value="12" >12-е число</option><option value="13" >13-е число</option><option value="14" >14-е число</option><option value="15" >15-е число</option><option value="16" >16-е число</option><option value="17" >17-е число</option><option value="18" >18-е число</option><option value="19" >19-е число</option><option value="20" >20-е число</option><option value="21" >21-е число</option><option value="22" >22-е число</option><option value="23" >23-е число</option><option value="24" >24-е число</option><option value="25" >25-е число</option><option value="26" >26-е число</option><option value="27" >27-е число</option><option value="28" >28-е число</option><option value="29" >29-е число</option><option value="30" >30-е число</option><option value="31" >31-е число</option></select></div>
+    <div class="form-field wide"><button class="button primary" type="submit">Добавить кредит</button></div>
+  </form>
+</section>
 
 </section>
 
@@ -764,13 +762,11 @@ function initCreditForms(){
     try{
       setBusy(true);
       await api('/api/credits',{method:'POST',body:JSON.stringify({
-        name:value('name'),lender:value('lender'),original_amount:value('original_amount')||0,
-        remaining_balance:value('remaining_balance')||0,interest_rate:value('interest_rate'),
-        monthly_payment:value('monthly_payment'),payment_day:value('payment_day'),notes:value('notes')
+        name:value('name'),
+        monthly_payment:value('monthly_payment'),payment_day:value('payment_day')
       })});
       form.reset();$('creditDay').value='10';
-      await loadCredits();await loadCreditPayments($('creditMonthPicker').value);
-    await loadCredits();await reload();
+      await loadCredits();await loadCreditPayments($('creditMonthPicker').value);await reload();
       showToast('Кредит добавлен.');
     }catch(error){showToast(error.message);}
     finally{setBusy(false);}
