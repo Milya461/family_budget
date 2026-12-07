@@ -486,6 +486,14 @@ button,input,select,textarea{font-family:inherit}
  .operation-search span{grid-column:1/-1}
 }
 
+
+.operation-edit-box{max-height:calc(100vh - 40px);overflow:auto}
+.operation-edit-title{margin:18px 0;font-size:20px;letter-spacing:-.04em}
+#operationEditForm{display:grid;gap:12px}
+#operationEditForm .button{width:100%}
+.operation-edit-trigger{padding:7px 9px;font-size:9px;white-space:nowrap;margin-right:5px}
+.history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){#history{gap:10px}.history-actions{width:100%}#exportOperationsButton{width:100%}}
 </style>
 </head>
 <body>
@@ -556,14 +564,6 @@ button,input,select,textarea{font-family:inherit}
     </div>
   </div>
 </section>
-<section class="family-total" aria-labelledby="familyTotalTitle">
-  <div class="family-total-heading"><div><h2 id="familyTotalTitle">Семейный итог</h2><p>Общий результат за выбранный месяц</p></div><span id="familyTotalMonth">—</span></div>
-  <div class="family-total-grid">
-    <div><span>Получено</span><strong id="familyIncome">—</strong></div>
-    <div><span>Потрачено всего</span><strong id="familyExpenses">—</strong></div>
-    <div><span>Разница за месяц</span><strong id="familyDifference">—</strong></div>
-  </div>
-</section>
 <section class="habit-summary" aria-labelledby="habitSummaryTitle">
   <div>
     <h2 id="habitSummaryTitle">Вредные привычки</h2>
@@ -583,6 +583,14 @@ button,input,select,textarea{font-family:inherit}
       <div class="form-field wide"><button class="button primary" type="submit">Сохранить остаток</button></div>
     </form>
     <div class="metric-line" style="margin-top:10px"><span>Последняя корректировка</span><strong id="lastAdjustment">—</strong></div>
+  </div>
+</section>
+<section class="family-total" aria-labelledby="familyTotalTitle">
+  <div class="family-total-heading"><div><h2 id="familyTotalTitle">Семейный итог</h2><p>Общий результат за выбранный месяц</p></div><span id="familyTotalMonth">—</span></div>
+  <div class="family-total-grid">
+    <div><span>Получено</span><strong id="familyIncome">—</strong></div>
+    <div><span>Потрачено всего</span><strong id="familyExpenses">—</strong></div>
+    <div><span>Разница за месяц</span><strong id="familyDifference">—</strong></div>
   </div>
 </section>
 
@@ -714,6 +722,7 @@ button,input,select,textarea{font-family:inherit}
 </section>
 <section class="section-heading" id="history">
   <div><h2>История операций</h2><p>Доходы, расходы и назначения зафиксированных корректировок</p></div>
+  <button class="button" id="exportOperationsButton" type="button">Экспорт в Excel ↓</button>
 </section>
 <section class="operation-search" aria-label="Поиск операций">
   <input id="operationSearchInput" type="search" placeholder="Поиск по описанию, категории или дате…" aria-label="Найти операцию">
@@ -766,6 +775,22 @@ button,input,select,textarea{font-family:inherit}
 <footer class="footer shell"><span>FAM / BUDGET — СЕМЕЙНЫЙ БЮДЖЕТ</span><span>Данные сохранены в общей базе Cloudflare D1</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="overlay" id="operationEditOverlay" aria-hidden="true">
+  <div class="login-box operation-edit-box">
+    <div class="eyebrow">ИЗМЕНЕНИЕ ЗАПИСИ</div>
+    <h2 class="operation-edit-title">Редактировать расход</h2>
+    <form id="operationEditForm">
+      <input id="editOperationId" type="hidden">
+      <div><label for="editOperationAmount">Сумма, ₽</label><input id="editOperationAmount" type="number" min="0.01" step="0.01" required></div>
+      <div><label for="editOperationDate">Дата</label><input id="editOperationDate" type="date" required></div>
+      <div><label for="editOperationCategory">Категория</label><select id="editOperationCategory" required></select></div>
+      <div><label for="editOperationDescription">Описание</label><input id="editOperationDescription" maxlength="200" placeholder="Необязательно"></div>
+      <button class="button primary" type="submit">Сохранить изменения</button>
+      <button class="button" id="closeOperationEditButton" type="button">Закрыть</button>
+      <div class="error" id="operationEditError" aria-live="polite"></div>
+    </form>
+  </div>
+</div>
 <div class="overlay" id="loginOverlay">
   <div class="login-box">
     <div class="eyebrow">FAM / BUDGET — ДОСТУП ДЛЯ СЕМЬИ</div>
@@ -1065,15 +1090,18 @@ async function loadCreditPayments(month){
   renderPayments(data.payments||[]);
 }
 
-function renderOperations(operations){
-  state.operations=Array.isArray(operations)?operations:[];
+function filteredOperations(){
   var query=String(state.operationQuery||'').trim().toLocaleLowerCase('ru-RU');
   var type=state.operationType||'all';
-  var filtered=state.operations.filter(function(o){
+  return state.operations.filter(function(o){
     if(type!=='all'&&o.operation_type!==type)return false;
     if(!query)return true;
     return [o.description,o.category_name,o.debt_name,o.operation_date,o.operation_type==='income'?'доход':'расход'].join(' ').toLocaleLowerCase('ru-RU').indexOf(query)!==-1;
   });
+}
+function renderOperations(operations){
+  state.operations=Array.isArray(operations)?operations:[];
+  var filtered=filteredOperations();
   $('operationSearchCount').textContent=filtered.length+' из '+state.operations.length;
   if(!filtered.length){$('operationTable').innerHTML='<tr><td colspan="6" class="empty">По этому запросу ничего не найдено.</td></tr>';return;}
   $('operationTable').innerHTML=filtered.map(function(o){
@@ -1086,8 +1114,10 @@ function renderOperations(operations){
     var group=o.category_name||o.debt_name||'—';
     var isPetFood=!isIncome&&o.category_name==='Питомцы'&&/корм|грандорф|grandorf|jarvi|джарви/i.test(name);
     var stockButton=isPetFood?'<button class="button" type="button" data-stock-id="'+Number(o.id)+'" data-stock-months="'+Number(o.stock_months||0)+'">'+(o.stock_months?'Запас: '+Number(o.stock_months)+' мес.':'Отметить запас')+'</button>':'';
+    var canEdit=!isIncome&&!o.debt_id&&['Кредитка Озон','Кредитная карта','Кредит на машину','Ипотека','Коммунальные услуги'].indexOf(String(o.description||''))===-1;
+    var editButton=canEdit?'<button class="button operation-edit-trigger" type="button" data-edit-operation="'+Number(o.id)+'" data-edit-amount="'+Number(o.amount||0)+'" data-edit-date="'+escapeHtml(operationDate)+'" data-edit-category="'+escapeHtml(o.category_name||'')+'" data-edit-description="'+escapeHtml(o.description||'')+'">Изменить</button>':'';
     var cancelButton='<button class="button operation-cancel" type="button" data-cancel-operation="'+Number(o.id)+'" data-cancel-kind="'+(isIncome?'income':'expense')+'" data-cancel-title="'+escapeHtml(name)+'" data-cancel-amount="'+Number(o.amount||0)+'">Отменить</button>';
-    return '<tr><td>'+escapeHtml(dateText)+'</td><td><span class="type">'+type+'</span></td><td>'+escapeHtml(name)+(stockButton?'<div style="margin-top:8px">'+stockButton+'</div>':'')+'</td><td>'+escapeHtml(group)+'</td><td class="right '+(isIncome?'positive':'negative')+'">'+(isIncome?'+':'−')+money(o.amount)+'</td><td>'+cancelButton+'</td></tr>';
+    return '<tr><td>'+escapeHtml(dateText)+'</td><td><span class="type">'+type+'</span></td><td>'+escapeHtml(name)+(stockButton?'<div style="margin-top:8px">'+stockButton+'</div>':'')+'</td><td>'+escapeHtml(group)+'</td><td class="right '+(isIncome?'positive':'negative')+'">'+(isIncome?'+':'−')+money(o.amount)+'</td><td>'+editButton+cancelButton+'</td></tr>';
   }).join('');
   Array.prototype.forEach.call($('operationTable').querySelectorAll('[data-cancel-operation]'),function(button){
     button.addEventListener('click',async function(){
@@ -1356,6 +1386,54 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-view-target]'),fun
   });
 });
 $('operationSearchInput').addEventListener('input',function(){state.operationQuery=this.value;renderOperations(state.operations);});
+$('exportOperationsButton').addEventListener('click',function(){
+  var rows=filteredOperations();
+  if(!rows.length){showToast('Нет операций для экспорта.');return;}
+  var csvRows=[['Дата','Тип','Описание','Категория / долг','Сумма']];
+  rows.forEach(function(o){csvRows.push([o.operation_date||'',o.operation_type==='income'?'Доход':'Расход',o.description||o.debt_name||'',o.category_name||o.debt_name||'',Number(o.amount||0).toFixed(2).replace('.',',')]);});
+  var csv='\\uFEFF'+csvRows.map(function(row){return row.map(function(value){return '"'+String(value==null?'':value).replace(/"/g,'""')+'"';}).join(';');}).join('\\r\\n');
+  var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  var url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='семейный-бюджет-'+(state.month||'операции')+'.csv';
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  showToast('Файл с операциями подготовлен для Excel.');
+});
+$('operationTable').addEventListener('click',function(event){
+  var button=event.target.closest('[data-edit-operation]');
+  if(!button)return;
+  $('editOperationId').value=button.getAttribute('data-edit-operation');
+  $('editOperationAmount').value=button.getAttribute('data-edit-amount');
+  $('editOperationDate').value=button.getAttribute('data-edit-date');
+  $('editOperationDescription').value=button.getAttribute('data-edit-description')||'';
+  var category=$('editOperationCategory');
+  category.innerHTML=$('expenseCategory').innerHTML;
+  category.value=button.getAttribute('data-edit-category')||'';
+  $('operationEditError').textContent='';
+  $('operationEditOverlay').classList.add('show');
+  $('operationEditOverlay').setAttribute('aria-hidden','false');
+});
+function closeOperationEdit(){
+  $('operationEditOverlay').classList.remove('show');
+  $('operationEditOverlay').setAttribute('aria-hidden','true');
+}
+$('closeOperationEditButton').addEventListener('click',closeOperationEdit);
+$('operationEditForm').addEventListener('submit',async function(event){
+  event.preventDefault();
+  var button=this.querySelector('button[type="submit"]');
+  button.disabled=true;$('operationEditError').textContent='';
+  try{
+    await api('/api/operation/update',{method:'POST',body:JSON.stringify({
+      operation_id:Number($('editOperationId').value),
+      amount:$('editOperationAmount').value,
+      operation_date:$('editOperationDate').value,
+      category:$('editOperationCategory').value,
+      description:$('editOperationDescription').value
+    })});
+    closeOperationEdit();await reload();
+    showToast('Изменения операции сохранены.');
+  }catch(error){$('operationEditError').textContent=error.message;}
+  finally{button.disabled=false;}
+});
 $('operationTypeFilter').addEventListener('change',function(){state.operationType=this.value;renderOperations(state.operations);});
 $('monthPicker').addEventListener('change',async function(){var month=$('monthPicker').value;try{setBusy(true);await reload(month);await loadLimitEditor(month);}catch(error){showToast(error.message);}finally{setBusy(false);}});
 $('creditMonthPicker').value=moscowToday().slice(0,7);
