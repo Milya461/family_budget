@@ -301,6 +301,82 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 
 /* Вертикальные разделители нижней навигации. */
 .bottom-nav button + button{border-left:1px solid #000!important}
+
+/* Компактная пробная компоновка */
+.hero{min-height:0!important;padding:18px 0 12px!important;border:0!important}
+.hero .eyebrow{font-size:9px}
+.hero h1{font-size:clamp(25px,5vw,36px)!important;line-height:1!important;letter-spacing:-.06em!important;margin:12px 0 0!important}
+.hero h1 span{display:inline!important;margin-left:7px;font-size:inherit!important;font-weight:400!important}
+.hero-bottom{display:none!important}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:10px 0;border:0!important}
+.stat{padding:10px 10px 10px 0!important;margin:0 10px 0 0!important;border:0!important;border-right:1px solid #ddd!important}
+.stat:last-child{border-right:0!important;margin-right:0!important}
+.stat .value{font-size:clamp(18px,2.7vw,27px)!important;margin:5px 0 1px!important}
+.stat .label{font-size:8px;letter-spacing:.04em}
+.stat .note{font-size:9px}
+.balance-edit-trigger{font-size:8px;padding:4px 6px}
+.home-expense-summary{padding:16px 0 18px;border-top:1px solid #ddd;border-bottom:1px solid #ddd}
+.home-expense-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.home-expense-head h2{margin:0;font-size:15px;text-transform:uppercase;letter-spacing:-.04em}
+.home-expense-head p{margin:3px 0 0;color:#666;font-size:10px}
+.text-link{border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;font-size:10px;white-space:nowrap;padding:6px 0}
+.home-expense-content{display:grid;grid-template-columns:145px minmax(0,1fr);gap:20px;align-items:center}
+.expense-donut{width:138px;height:138px;border-radius:50%!important;display:grid;place-items:center;position:relative}
+.expense-donut:after{content:"";position:absolute;inset:23px;background:#fff;border-radius:50%}
+.expense-donut-center{position:relative;z-index:1;display:grid;text-align:center;gap:2px;max-width:90px}
+.expense-donut-center strong{font-size:14px;line-height:1.1;overflow-wrap:anywhere}
+.expense-donut-center span{font-size:9px;color:#666}
+.expense-legend{display:grid;gap:7px;min-width:0}
+.expense-legend-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:10px}
+.expense-legend-dot{width:8px;height:8px;border-radius:50%!important}
+.expense-legend-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.expense-legend-row strong{font-size:10px;white-space:nowrap}
+.mandatory-summary,.habit-summary{padding:12px 0!important}
+.mandatory-summary h2,.habit-summary h2{font-size:12px!important}
+.mandatory-total strong,.habit-summary strong{font-size:18px!important}
+.section-heading{padding:17px 0 9px!important}
+.section-heading h2{font-size:17px!important}
+.category-list{grid-template-columns:1fr!important}
+.category,.category:nth-child(odd),.category:nth-child(even){padding:11px 0!important;border:0!important;border-bottom:1px solid #e5e5e5!important}
+.category-open{display:none}
+.category-meta{margin:6px 0 5px!important}
+.category-settings{margin-top:16px;border-top:1px solid #ddd;border-bottom:1px solid #ddd}
+.category-settings>summary{cursor:pointer;list-style:none;padding:13px 0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.category-settings>summary::-webkit-details-marker{display:none}
+.category-settings>summary:after{content:"＋";float:right}
+.category-settings[open]>summary:after{content:"−"}
+.category-settings .section-heading{border:0!important}
+.credit-grid{gap:8px 20px!important}
+.credit-card{padding:11px 0!important;border-bottom:1px solid #ddd!important}
+.credit-card h3{font-size:14px!important}
+.credit-card-meta{gap:5px 12px!important;margin:5px 0 8px!important}
+.credit-card details{margin-top:8px}
+.payment-list{gap:0 14px}
+.payment-item{padding:10px 0!important}
+.savings-layout,.balance-layout{padding:12px 0!important}
+.savings-layout .line-card{padding:14px 0!important}
+.operation-forms{gap:14px!important}
+.operation-forms .action-card{padding:14px 0!important}
+#view-more .section-heading{padding:14px 0 8px!important}
+.bottom-nav{border-top:1px solid #ddd!important}
+.bottom-nav button{min-height:49px!important}
+@media(max-width:600px){
+  .hero{padding:14px 0 8px!important}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .stat{padding:10px 8px 10px 0!important;margin:0!important;border-right:1px solid #ddd!important;border-bottom:1px solid #eee!important}
+  .stat:nth-child(2n){padding-left:10px!important;border-right:0!important}
+  .stat .value{font-size:22px!important}
+  .home-expense-content{grid-template-columns:112px minmax(0,1fr);gap:13px}
+  .expense-donut{width:108px;height:108px}
+  .expense-donut:after{inset:19px}
+  .expense-donut-center strong{font-size:11px}
+  .expense-legend{gap:6px}
+  .expense-legend-row{font-size:9px;gap:6px}
+  .expense-legend-row strong{font-size:9px}
+  .operation-forms{gap:0!important}
+  .operation-forms .action-card{padding:14px 0!important}
+}
+
 </style>
 </head>
 <body>
@@ -359,6 +435,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
   <div class="stat"><div class="label">Потрачено за месяц</div><div class="value" id="spentTotal">—</div><div class="note" id="spentNote">Все категории</div></div>
   <div class="stat"><div class="label">Обязательные платежи</div><div class="value" id="paymentsCount">—</div><div class="note" id="paymentsNote">За выбранный месяц</div></div>
 </section>
+<section class="home-expense-summary" aria-label="Структура расходов за месяц">
+  <div class="home-expense-head"><div><h2>Куда уходят деньги</h2><p>Расходы по категориям за выбранный месяц</p></div><button class="text-link" type="button" data-view-target="categories">Все категории →</button></div>
+  <div class="home-expense-content"><div class="expense-donut" id="expenseDonut" role="img" aria-label="Круговая диаграмма расходов"><div class="expense-donut-center"><strong id="expenseDonutTotal">—</strong><span>потрачено</span></div></div><div class="expense-legend" id="expenseLegend"><div class="empty">Загружаю расходы…</div></div></div>
+</section>
 <section class="mandatory-summary" aria-labelledby="mandatorySummaryTitle">
   <div class="mandatory-summary-head">
     <div>
@@ -402,7 +482,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 </section>
 <section class="category-only">
 <div class="category-list" id="categoryList"><div class="empty">Загружаю категории…</div></div>
-<section class="category-management">
+<details class="category-management category-settings">
+  <summary>Настройки категорий и лимитов</summary>
   <section class="section-heading">
     <div><h2>Добавить категорию</h2><p>Новая категория появится в списке расходов. Лимит задаётся для выбранного месяца.</p></div>
   </section>
@@ -423,7 +504,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
       <span class="limit-status" id="limitStatus" aria-live="polite"></span>
     </div>
   </section>
-</section>
+</details>
 <section class="category-detail" id="categoryDetail" aria-live="polite">
   <div class="category-detail-head">
     <div>
@@ -648,6 +729,7 @@ function render(data){
   $('savingsNote').textContent='Отложено за месяц: '+money(r.monthly_savings);
   $('spentTotal').textContent=money(r.life_expenses);
   $('spentNote').textContent='Лимит бюджета: '+money(r.life_budget);
+  renderExpenseDonut(r.categories||[],r.life_expenses);
   $('mandatoryTotal').textContent=money(r.mandatory_expenses);
   $('badHabitsTotal').textContent=money(r.bad_habits_expenses||0);
   var pending=data.payments.filter(function(p){return p.status!=='paid';}).length;
@@ -665,6 +747,29 @@ function render(data){
   // Credits have an independent month selector and load their own payment list.
   renderOperations(data.operations||[]);
   renderAdjustments(data.adjustments||[]);
+}
+function renderExpenseDonut(categories,total){
+  var rows=(categories||[]).map(function(c){return {name:String(c.name||'Без категории'),spent:Math.max(0,Number(c.spent||0))};}).filter(function(c){return c.spent>0;}).sort(function(a,b){return b.spent-a.spent;});
+  var sum=rows.reduce(function(value,item){return value+item.spent;},0);
+  $('expenseDonutTotal').textContent=money(total==null?sum:total);
+  if(!sum){
+    $('expenseDonut').style.background='conic-gradient(#e8e8e8 0 100%)';
+    $('expenseLegend').innerHTML='<div class="empty">Пока нет расходов за этот месяц.</div>';
+    return;
+  }
+  var palette=['#111111','#444444','#777777','#999999','#bbbbbb','#d2d2d2','#666666','#aaaaaa'];
+  var shown=rows.slice(0,6), other=rows.slice(6).reduce(function(v,item){return v+item.spent;},0);
+  if(other>0)shown.push({name:'Остальные категории',spent:other});
+  var cursor=0,stops=[];
+  shown.forEach(function(item,index){
+    var start=cursor,finish=cursor+item.spent/sum*100;
+    stops.push(palette[index%palette.length]+' '+start.toFixed(2)+'% '+finish.toFixed(2)+'%');
+    cursor=finish;
+  });
+  $('expenseDonut').style.background='conic-gradient('+stops.join(',')+')';
+  $('expenseLegend').innerHTML=shown.map(function(item,index){
+    return '<div class="expense-legend-row"><span class="expense-legend-dot" style="background:'+palette[index%palette.length]+'"></span><span class="expense-legend-name">'+escapeHtml(item.name)+'</span><strong>'+money(item.spent)+'</strong></div>';
+  }).join('');
 }
 function renderCategories(categories){
   if(!categories.length){$('categoryList').innerHTML='<div class="empty">Категории не найдены.</div>';return;}
