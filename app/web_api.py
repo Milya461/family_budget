@@ -1987,6 +1987,100 @@ async def _category_expense_details(category_name, month):
     }
 
 
+async def _update_operation(body):
+    """Edit a standalone expense without disturbing income allocations or loan payments."""
+    try:
+        operation_id = int((body or {}).get("operation_id"))
+    except (TypeError, ValueError):
+        raise ValueError("Не удалось определить операцию для изменения.")
+    if operation_id <= 0:
+        raise ValueError("Не удалось определить операцию для изменения.")
+
+    operation = await fetch_one(
+        """
+        SELECT id, operation_type, debt_id, description
+        FROM operations
+        WHERE id = ?
+        """,
+        operation_id,
+    )
+    if not operation:
+        raise ValueError("Операция не найдена. Обнови историю.")
+
+    if operation.get("operation_type") != "expense":
+        raise ValueError(
+            "Пока можно редактировать обычные расходы. Доходы и поступления "
+            "не изменяются, чтобы не нарушить распределение денег."
+        )
+
+    payment_names = {
+        "Кредитка Озон",
+        "Кредитная карта",
+        "Кредит на машину",
+        "Ипотека",
+        "Коммунальные услуги",
+    }
+    if operation.get("debt_id") is not None or str(operation.get("description") or "") in payment_names:
+        raise ValueError(
+            "Этот расход связан с обязательным платежом. Изменять его здесь нельзя, "
+            "чтобы не рассинхронизировать статус оплаты."
+        )
+
+    amount = _number((body or {}).get("amount"), "Сумма расхода")
+    if amount <= 0:
+        raise ValueError("Сумма расхода должна быть больше нуля.")
+
+    category = str((body or {}).get("category") or "").strip()
+    if not category:
+        raise ValueError("Выбери категорию расхода.")
+    category_id = await fetch_value(
+        "SELECT id FROM categories WHERE name = ? AND is_active = 1",
+        category,
+    )
+    if category_id is None:
+        raise ValueError("Категория не найдена или больше не активна.")
+
+    raw_operation_date = str((body or {}).get("operation_date") or "").strip()
+    try:
+        operation_date = date.fromisoformat(raw_operation_date).isoformat()
+    except ValueError:
+        raise ValueError("Укажи корректную дату операции.")
+
+    description = str((body or {}).get("description") or "").strip()[:200]
+    await execute(
+        """
+        UPDATE operations
+        SET amount = ?, category_id = ?, description = ?, operation_date = ?
+        WHERE id = ?
+          AND operation_type = 'expense'
+          AND debt_id IS NULL
+        """,
+        amount, category_id, description, operation_date, operation_id,
+    )
+
+    updated = await fetch_one(
+        """
+        SELECT id, amount, description, operation_date
+        FROM operations
+        WHERE id = ?
+          AND operation_type = 'expense'
+          AND category_id = ?
+        """,
+        operation_id, category_id,
+    )
+    if not updated:
+        raise RuntimeError("Не удалось подтвердить изменение операции.")
+
+    return {
+        "success": True,
+        "operation_id": operation_id,
+        "amount": round(float(updated.get("amount") or 0), 2),
+        "category": category,
+        "description": updated.get("description") or "",
+        "operation_date": updated.get("operation_date"),
+    }
+
+
 async def _cancel_operation(operation_id):
     """Cancel one selected history operation and reverse its direct side effects."""
     try:
@@ -2329,6 +2423,10 @@ async def handle_web_api(path, request, env):
             if operation_id is not None and operation_id <= 0:
                 return _json({"error": "Некорректная операция."}, 400)
             return _json(await _quick_dashboard_data(month, operation_id))
+
+        if path == "/api/operation/update" and method == "POST":
+            body = await request.json()
+            return _json(await _update_operation(body or {}))
 
         if path == "/api/operation/cancel" and method == "POST":
             body = await request.json()
