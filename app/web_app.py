@@ -4,6 +4,9 @@ WEB_APP_HTML = r'''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="description" content="Семейный бюджет: реальные остатки, расходы, обязательные платежи и копилка.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -455,6 +458,34 @@ input:focus,select:focus,textarea:focus{border-color:#777;background:#fff}
  .stats .balance-edit-trigger{font-size:9px;margin-top:8px}
 }
 
+
+/* Quiet Balance refinements, family overview and operation search */
+:root{--paper:#fff;--panel:#fff;--ink:#111;--muted:#707070;--line:#e7e7e7;--softline:#eeeeee;--white:#fff}
+body{font-family:'Manrope',Arial,Helvetica,sans-serif}
+button,input,select,textarea{font-family:inherit}
+.family-total{padding:22px 0 24px;border-bottom:1px solid var(--line)}
+.family-total-heading{display:flex;justify-content:space-between;align-items:end;gap:14px;margin-bottom:16px}
+.family-total-heading h2{margin:0;font-size:15px;font-weight:700;letter-spacing:-.04em}
+.family-total-heading p{margin:5px 0 0;color:var(--muted);font-size:10px}
+.family-total-heading>span{font-size:10px;color:var(--muted)}
+.family-total-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.family-total-grid>div{min-width:0;padding-right:14px;border-right:1px solid var(--line)}
+.family-total-grid>div:last-child{border:0;padding-right:0}
+.family-total-grid span{display:block;color:var(--muted);font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+.family-total-grid strong{display:block;margin-top:8px;font-size:clamp(17px,2.4vw,25px);font-weight:700;letter-spacing:-.055em;white-space:nowrap}
+.operation-search{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;gap:10px;align-items:center;padding:18px 0}
+.operation-search input,.operation-search select{background:#fff;border:1px solid #e5e5e5;border-radius:3px;padding:11px 12px;font-size:11px}
+.operation-search span{font-size:10px;color:var(--muted);white-space:nowrap}
+.family-total .positive{color:#315d48}.family-total .negative{color:#76504b}
+@media(max-width:600px){
+ .family-total-grid{gap:10px}
+ .family-total-grid>div{padding-right:7px}
+ .family-total-grid strong{font-size:clamp(14px,4.2vw,19px);white-space:normal;overflow-wrap:anywhere}
+ .family-total-heading{align-items:flex-start}
+ .operation-search{grid-template-columns:minmax(0,1fr) 125px;gap:8px}
+ .operation-search span{grid-column:1/-1}
+}
+
 </style>
 </head>
 <body>
@@ -523,6 +554,14 @@ input:focus,select:focus,textarea:focus{border-color:#777;background:#fff}
       <span>Всего обязательных платежей</span>
       <strong id="mandatoryTotal">—</strong>
     </div>
+  </div>
+</section>
+<section class="family-total" aria-labelledby="familyTotalTitle">
+  <div class="family-total-heading"><div><h2 id="familyTotalTitle">Семейный итог</h2><p>Общий результат за выбранный месяц</p></div><span id="familyTotalMonth">—</span></div>
+  <div class="family-total-grid">
+    <div><span>Получено</span><strong id="familyIncome">—</strong></div>
+    <div><span>Потрачено всего</span><strong id="familyExpenses">—</strong></div>
+    <div><span>Разница за месяц</span><strong id="familyDifference">—</strong></div>
   </div>
 </section>
 <section class="habit-summary" aria-labelledby="habitSummaryTitle">
@@ -676,6 +715,11 @@ input:focus,select:focus,textarea:focus{border-color:#777;background:#fff}
 <section class="section-heading" id="history">
   <div><h2>История операций</h2><p>Доходы, расходы и назначения зафиксированных корректировок</p></div>
 </section>
+<section class="operation-search" aria-label="Поиск операций">
+  <input id="operationSearchInput" type="search" placeholder="Поиск по описанию, категории или дате…" aria-label="Найти операцию">
+  <select id="operationTypeFilter" aria-label="Тип операции"><option value="all">Все операции</option><option value="income">Только доходы</option><option value="expense">Только расходы</option></select>
+  <span id="operationSearchCount" aria-live="polite"></span>
+</section>
 <div class="table-wrap">
 <table>
 <thead><tr><th>Дата</th><th>Операция</th><th>Описание</th><th>Категория / долг</th><th class="right">Сумма</th><th>Действие</th></tr></thead>
@@ -737,7 +781,7 @@ input:focus,select:focus,textarea:focus{border-color:#777;background:#fff}
 <script>
 (function(){
 'use strict';
-var state = {data:null, month:'', busy:false, categoryRequestId:0, refreshVersion:0, limitRequestId:0, limits:null};
+var state = {data:null, month:'', busy:false, categoryRequestId:0, refreshVersion:0, limitRequestId:0, limits:null, operations:[], operationQuery:'', operationType:'all'};
 var $ = function(id){return document.getElementById(id);};
 var numberFormat = new Intl.NumberFormat('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
 function money(value){return numberFormat.format(Number(value||0))+' ₽';}
@@ -801,6 +845,13 @@ function render(data){
   $('spentTotal').textContent=money(r.life_expenses);
   $('spentNote').textContent='Лимит бюджета: '+money(r.life_budget);
   $('mandatoryTotal').textContent=money(r.mandatory_expenses);
+  $('familyTotalMonth').textContent=monthLabel(data.month);
+  $('familyIncome').textContent=money(r.month_income||0);
+  $('familyExpenses').textContent=money(r.month_expenses||0);
+  var familyDifference=Number(r.month_income||0)-Number(r.month_expenses||0);
+  $('familyDifference').textContent=(familyDifference>0?'+':familyDifference<0?'−':'')+money(Math.abs(familyDifference));
+  $('familyDifference').classList.toggle('negative',familyDifference<0);
+  $('familyDifference').classList.toggle('positive',familyDifference>0);
   $('badHabitsTotal').textContent=money(r.bad_habits_expenses||0);
   var pending=data.payments.filter(function(p){return p.status!=='paid';}).length;
   $('paymentsCount').textContent=String(pending);
@@ -1015,8 +1066,17 @@ async function loadCreditPayments(month){
 }
 
 function renderOperations(operations){
-  if(!operations.length){$('operationTable').innerHTML='<tr><td colspan="6" class="empty">Операций пока нет.</td></tr>';return;}
-  $('operationTable').innerHTML=operations.map(function(o){
+  state.operations=Array.isArray(operations)?operations:[];
+  var query=String(state.operationQuery||'').trim().toLocaleLowerCase('ru-RU');
+  var type=state.operationType||'all';
+  var filtered=state.operations.filter(function(o){
+    if(type!=='all'&&o.operation_type!==type)return false;
+    if(!query)return true;
+    return [o.description,o.category_name,o.debt_name,o.operation_date,o.operation_type==='income'?'доход':'расход'].join(' ').toLocaleLowerCase('ru-RU').indexOf(query)!==-1;
+  });
+  $('operationSearchCount').textContent=filtered.length+' из '+state.operations.length;
+  if(!filtered.length){$('operationTable').innerHTML='<tr><td colspan="6" class="empty">По этому запросу ничего не найдено.</td></tr>';return;}
+  $('operationTable').innerHTML=filtered.map(function(o){
     var isIncome=o.operation_type==='income';
     var type=isIncome?'Доход':'Расход';
     var operationDate=String(o.operation_date||'');
@@ -1295,6 +1355,8 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-view-target]'),fun
     showView(button.getAttribute('data-view-target'));
   });
 });
+$('operationSearchInput').addEventListener('input',function(){state.operationQuery=this.value;renderOperations(state.operations);});
+$('operationTypeFilter').addEventListener('change',function(){state.operationType=this.value;renderOperations(state.operations);});
 $('monthPicker').addEventListener('change',async function(){var month=$('monthPicker').value;try{setBusy(true);await reload(month);await loadLimitEditor(month);}catch(error){showToast(error.message);}finally{setBusy(false);}});
 $('creditMonthPicker').value=moscowToday().slice(0,7);
 $('creditMonthPicker').addEventListener('change',function(){loadCreditPayments($('creditMonthPicker').value).catch(function(error){showToast(error.message);});});
