@@ -359,20 +359,16 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 .operation-forms .action-card{padding:14px 0!important}
 #view-more .section-heading{padding:14px 0 8px!important}
 .bottom-nav{border-top:1px solid #ddd!important}
-.bottom-nav button{min-height:49px!important}
+.bottom-nav{padding:4px 6px calc(4px + env(safe-area-inset-bottom))!important}
+.bottom-nav button{min-height:43px!important;padding:4px 2px 3px!important;gap:2px!important}
+.bottom-nav button .tab-icon{font-size:15px!important}
+.bottom-nav button .tab-label{font-size:8px!important}
 @media(max-width:600px){
   .hero{padding:14px 0 8px!important}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr));}
   .stat{padding:10px 8px 10px 0!important;margin:0!important;border-right:1px solid #ddd!important;border-bottom:1px solid #eee!important}
   .stat:nth-child(2n){padding-left:10px!important;border-right:0!important}
   .stat .value{font-size:22px!important}
-  .home-expense-content{grid-template-columns:112px minmax(0,1fr);gap:13px}
-  .expense-donut{width:108px;height:108px}
-  .expense-donut:after{inset:19px}
-  .expense-donut-center strong{font-size:11px}
-  .expense-legend{gap:6px}
-  .expense-legend-row{font-size:9px;gap:6px}
-  .expense-legend-row strong{font-size:9px}
   .operation-forms{gap:0!important}
   .operation-forms .action-card{padding:14px 0!important}
 }
@@ -434,10 +430,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
   <div class="stat"><div class="label">Накоплено</div><div class="value" id="savingsBalance">—</div><div class="note" id="savingsNote">Копилка</div></div>
   <div class="stat"><div class="label">Потрачено за месяц</div><div class="value" id="spentTotal">—</div><div class="note" id="spentNote">Все категории</div></div>
   <div class="stat"><div class="label">Обязательные платежи</div><div class="value" id="paymentsCount">—</div><div class="note" id="paymentsNote">За выбранный месяц</div></div>
-</section>
-<section class="home-expense-summary" aria-label="Структура расходов за месяц">
-  <div class="home-expense-head"><div><h2>Куда уходят деньги</h2><p>Расходы по категориям за выбранный месяц</p></div><button class="text-link" type="button" data-view-target="categories">Все категории →</button></div>
-  <div class="home-expense-content"><div class="expense-donut" id="expenseDonut" role="img" aria-label="Круговая диаграмма расходов"><div class="expense-donut-center"><strong id="expenseDonutTotal">—</strong><span>потрачено</span></div></div><div class="expense-legend" id="expenseLegend"><div class="empty">Загружаю расходы…</div></div></div>
 </section>
 <section class="mandatory-summary" aria-labelledby="mandatorySummaryTitle">
   <div class="mandatory-summary-head">
@@ -525,7 +517,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 </section>
 <section class="credit-manager">
   <section class="section-heading">
-    <div><h2>Мои кредиты</h2><p>Актуальные кредиты и их ежемесячные платежи.</p></div>
+    <div><h2>МОИ КРЕДИТЫ</h2><p>Актуальные кредиты и их ежемесячные платежи.</p></div>
   </section>
   <div class="credit-grid" id="creditList"><div class="credit-list-empty">Загружаю кредиты…</div></div>
 </section>
@@ -729,7 +721,6 @@ function render(data){
   $('savingsNote').textContent='Отложено за месяц: '+money(r.monthly_savings);
   $('spentTotal').textContent=money(r.life_expenses);
   $('spentNote').textContent='Лимит бюджета: '+money(r.life_budget);
-  renderExpenseDonut(r.categories||[],r.life_expenses);
   $('mandatoryTotal').textContent=money(r.mandatory_expenses);
   $('badHabitsTotal').textContent=money(r.bad_habits_expenses||0);
   var pending=data.payments.filter(function(p){return p.status!=='paid';}).length;
@@ -747,29 +738,6 @@ function render(data){
   // Credits have an independent month selector and load their own payment list.
   renderOperations(data.operations||[]);
   renderAdjustments(data.adjustments||[]);
-}
-function renderExpenseDonut(categories,total){
-  var rows=(categories||[]).map(function(c){return {name:String(c.name||'Без категории'),spent:Math.max(0,Number(c.spent||0))};}).filter(function(c){return c.spent>0;}).sort(function(a,b){return b.spent-a.spent;});
-  var sum=rows.reduce(function(value,item){return value+item.spent;},0);
-  $('expenseDonutTotal').textContent=money(total==null?sum:total);
-  if(!sum){
-    $('expenseDonut').style.background='conic-gradient(#e8e8e8 0 100%)';
-    $('expenseLegend').innerHTML='<div class="empty">Пока нет расходов за этот месяц.</div>';
-    return;
-  }
-  var palette=['#111111','#444444','#777777','#999999','#bbbbbb','#d2d2d2','#666666','#aaaaaa'];
-  var shown=rows.slice(0,6), other=rows.slice(6).reduce(function(v,item){return v+item.spent;},0);
-  if(other>0)shown.push({name:'Остальные категории',spent:other});
-  var cursor=0,stops=[];
-  shown.forEach(function(item,index){
-    var start=cursor,finish=cursor+item.spent/sum*100;
-    stops.push(palette[index%palette.length]+' '+start.toFixed(2)+'% '+finish.toFixed(2)+'%');
-    cursor=finish;
-  });
-  $('expenseDonut').style.background='conic-gradient('+stops.join(',')+')';
-  $('expenseLegend').innerHTML=shown.map(function(item,index){
-    return '<div class="expense-legend-row"><span class="expense-legend-dot" style="background:'+palette[index%palette.length]+'"></span><span class="expense-legend-name">'+escapeHtml(item.name)+'</span><strong>'+money(item.spent)+'</strong></div>';
-  }).join('');
 }
 function renderCategories(categories){
   if(!categories.length){$('categoryList').innerHTML='<div class="empty">Категории не найдены.</div>';return;}
@@ -856,10 +824,18 @@ function renderCredits(credits){
 }
 async function loadCredits(){
   $('creditList').innerHTML='<div class="credit-list-empty">Загружаю кредиты…</div>';
-  var data=await api('/api/credits',{method:'GET',headers:{}});
-  renderCredits(data.credits||[]);
+  try{
+    var data=await api('/api/credits',{method:'GET',headers:{}});
+    renderCredits(data.credits||[]);
+  }catch(error){
+    $('creditList').innerHTML='<div class="credit-list-empty">Не удалось загрузить кредиты: '+escapeHtml(error.message||'ошибка соединения')+'. <button class="button" type="button" data-credit-retry>Повторить</button></div>';
+    throw error;
+  }
 }
 function initCreditForms(){
+  $('creditList').addEventListener('click',function(event){
+    if(event.target.closest('[data-credit-retry]'))loadCredits().catch(function(error){showToast(error.message);});
+  });
   $('creditCreateForm').addEventListener('submit',async function(event){
     event.preventDefault();
     var form=event.currentTarget;
