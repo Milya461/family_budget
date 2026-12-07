@@ -373,6 +373,71 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
   .operation-forms .action-card{padding:14px 0!important}
 }
 
+
+/* Quiet Balance — restrained monochrome visual refresh */
+:root{
+ --paper:#fbfbfa;--panel:#ffffff;--ink:#242424;--muted:#777773;
+ --line:rgba(25,25,25,.16);--softline:rgba(25,25,25,.085);
+ --white:#fff;--accent:#d9d9d4;--radius:2px;--shadow:none
+}
+body{background:var(--paper);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:14px;line-height:1.5}
+.shell{max-width:1120px}
+.topbar{padding:18px 0;border-bottom-color:var(--softline)}
+.brand{font-size:13px;font-weight:650;letter-spacing:.025em}
+.brand small{font-size:9px;letter-spacing:.13em;color:var(--muted)}
+.hero{min-height:245px;padding:34px 0 22px;border-bottom-color:var(--softline)}
+.hero h1{max-width:560px;margin:20px 0 15px;font-size:clamp(38px,6vw,72px);line-height:.96;letter-spacing:-.075em;font-weight:650}
+.hero h1 span{font-weight:350;letter-spacing:-.065em}
+.hero-bottom p{color:var(--muted)}
+.wave{opacity:0!important}
+.eyebrow,.section-heading p,.stat .label,.mandatory-total span,label{letter-spacing:.12em}
+.section-heading{padding:23px 0 12px;border-bottom-color:var(--softline)}
+.section-heading h2{font-size:18px;font-weight:600;letter-spacing:-.035em}
+.stats{border-bottom-color:var(--softline)}
+.stat{border-right-color:var(--softline)}
+.stat .value{font-weight:600;letter-spacing:-.06em}
+.category{border-bottom-color:var(--softline)}
+.category:nth-child(odd){border-right-color:var(--softline)}
+.category-name{font-weight:600}
+.track{height:3px;background:#ededeb}
+.track span{background:#555}
+.line-card{border:1px solid var(--softline);background:#fff;padding:17px}
+.line-card h3{font-weight:600}
+.metric-line,.payment-item{border-top-color:var(--softline);border-bottom-color:var(--softline)}
+.button,.pill{border-color:#bdbdb8;border-radius:2px;letter-spacing:.055em}
+.button{padding:10px 13px}
+.button.primary,.pill.primary{background:#292929;border-color:#292929;color:#fff}
+.button:hover,.pill:hover{background:#ededeb;color:#222}
+.button.primary:hover,.pill.primary:hover{background:#444;color:#fff}
+input,select,textarea{border:1px solid #deded9;border-radius:2px;background:#fff;padding:11px 12px}
+input:focus,select:focus,textarea:focus{border-color:#777;background:#fff}
+.status{border-color:#d5d5d0}
+.status.paid{border-color:#9ca99f;color:#53675a}
+.bottom-nav{
+ background:rgba(255,255,255,.97);border:1px solid #e3e3df;border-bottom:0;
+ box-shadow:0 -3px 14px rgba(0,0,0,.025);backdrop-filter:blur(14px)
+}
+.bottom-nav button{border-top:2px solid transparent;color:#858580;font-size:9px}
+.bottom-nav button+button{border-left:1px solid #ededeb}
+.bottom-nav button.active{border-top-color:#333;background:transparent;color:#222;font-weight:650}
+.bottom-nav button .tab-icon{color:inherit}
+.toast{border-radius:3px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.overlay{background:rgba(250,250,249,.97)}
+.login-box{border-color:#deded9;background:#fff;border-radius:3px}
+.login-box .big{font-size:34px;font-weight:650;letter-spacing:-.07em}
+.footer-wave{border-top-color:var(--softline)}
+.footer-wave svg{opacity:.22}
+@media(max-width:600px){
+ .topbar{padding:15px 0}
+ .hero{min-height:220px;padding:28px 0 18px}
+ .hero h1{font-size:clamp(39px,11vw,58px);margin-top:17px}
+ .wave{display:none}
+ .section-heading{padding-top:20px}
+ .stat{border-bottom-color:var(--softline)}
+ .bottom-nav{padding-top:6px}
+ .bottom-nav button{min-height:52px}
+}
+
 </style>
 </head>
 <body>
