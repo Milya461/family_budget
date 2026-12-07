@@ -438,6 +438,23 @@ input:focus,select:focus,textarea:focus{border-color:#777;background:#fff}
  .bottom-nav button{min-height:52px}
 }
 
+
+/* Larger, clearer figures in the home dashboard */
+.stats .stat{padding-top:25px;padding-bottom:26px}
+.stats .stat .label{font-size:10px;letter-spacing:.13em}
+.stats .stat .value{font-size:clamp(31px,3.8vw,45px);line-height:1.05;margin:12px 0 6px;letter-spacing:-.065em}
+.stats .stat .note{font-size:11px;line-height:1.4}
+.stats .stat-main-balance .value{font-size:clamp(37px,4.4vw,52px)}
+.stats .balance-edit-trigger{font-size:10px;padding:7px 11px;margin-top:10px}
+@media(max-width:600px){
+ .stats .stat{padding-top:20px;padding-bottom:21px}
+ .stats .stat .label{font-size:10px;line-height:1.35;min-height:27px}
+ .stats .stat .value{font-size:clamp(30px,8.5vw,38px);margin:10px 0 5px}
+ .stats .stat-main-balance .value{font-size:clamp(36px,10vw,44px)}
+ .stats .stat .note{font-size:10px}
+ .stats .balance-edit-trigger{font-size:9px;margin-top:8px}
+}
+
 </style>
 </head>
 <body>
