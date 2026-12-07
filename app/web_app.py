@@ -1391,7 +1391,7 @@ $('exportOperationsButton').addEventListener('click',function(){
   if(!rows.length){showToast('Нет операций для экспорта.');return;}
   var csvRows=[['Дата','Тип','Описание','Категория / долг','Сумма']];
   rows.forEach(function(o){csvRows.push([o.operation_date||'',o.operation_type==='income'?'Доход':'Расход',o.description||o.debt_name||'',o.category_name||o.debt_name||'',Number(o.amount||0).toFixed(2).replace('.',',')]);});
-  var csv='\\uFEFF'+csvRows.map(function(row){return row.map(function(value){return '"'+String(value==null?'':value).replace(/"/g,'""')+'"';}).join(';');}).join('\\r\\n');
+  var csv='\uFEFF'+csvRows.map(function(row){return row.map(function(value){return '"'+String(value==null?'':value).replace(/"/g,'""')+'"';}).join(';');}).join('\r\n');
   var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
   var url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download='семейный-бюджет-'+(state.month||'операции')+'.csv';
