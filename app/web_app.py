@@ -446,7 +446,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
 <section class="habit-summary" aria-labelledby="habitSummaryTitle">
   <div>
     <h2 id="habitSummaryTitle">Вредные привычки</h2>
-    <p>Алкоголь · Энергетики · Курение</p>
+    <p>Алкоголь · Курение</p>
   </div>
   <strong id="badHabitsTotal">—</strong>
 </section>
@@ -516,9 +516,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid #000!important;outline
   <div><h2>Кредиты</h2><p>Кредитная карта, автокредит, ипотека и обязательные платежи. Здесь можно внести фактическую оплату.</p></div>
 </section>
 <section class="credit-manager">
-  <section class="section-heading">
-    <div><h2>МОИ КРЕДИТЫ</h2><p>Актуальные кредиты и их ежемесячные платежи.</p></div>
-  </section>
   <div class="credit-grid" id="creditList"><div class="credit-list-empty">Загружаю кредиты…</div></div>
 </section>
 <section class="section-heading" id="payments">
@@ -828,14 +825,10 @@ async function loadCredits(){
     var data=await api('/api/credits',{method:'GET',headers:{}});
     renderCredits(data.credits||[]);
   }catch(error){
-    $('creditList').innerHTML='<div class="credit-list-empty">Не удалось загрузить кредиты: '+escapeHtml(error.message||'ошибка соединения')+'. <button class="button" type="button" data-credit-retry>Повторить</button></div>';
-    throw error;
+    $('creditList').innerHTML='';
   }
 }
 function initCreditForms(){
-  $('creditList').addEventListener('click',function(event){
-    if(event.target.closest('[data-credit-retry]'))loadCredits().catch(function(error){showToast(error.message);});
-  });
   $('creditCreateForm').addEventListener('submit',async function(event){
     event.preventDefault();
     var form=event.currentTarget;
