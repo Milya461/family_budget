@@ -1056,10 +1056,10 @@ function initCreditForms(){
 function renderPayments(payments){
   if(!payments.length){$('paymentList').innerHTML='<div class="empty">В базе нет обязательных платежей за выбранный месяц.</div>';return;}
   $('paymentList').innerHTML=payments.map(function(p){
-    var dateText=p.event_date||'';
+    var dateText=p.planned_day?(p.event_date||''):'';
     if(p.planned_day){var bits=String(dateText).split('-');dateText=(bits.length===3?bits[2]+'.'+bits[1]:dateText);}
     var paid=p.status==='paid';
-    return '<article class="payment-item"><div><h4>'+escapeHtml(p.payment_name)+'</h4><p>'+escapeHtml(dateText)+' · План '+money(p.planned_amount)+(paid?' · Факт '+money(p.actual_amount):'')+'</p></div><div style="text-align:right;display:grid;justify-items:end;gap:7px"><span class="status '+(paid?'paid':'')+'">'+(paid?'Оплачено':'Ожидает оплаты')+'</span>'+(paid?'':'<button class="button" type="button" data-payment="'+Number(p.id)+'" data-payment-name="'+escapeHtml(p.payment_name)+'" data-payment-date="'+escapeHtml(p.event_date||'')+'">Записать оплату</button>')+'</div></article>';
+    return '<article class="payment-item"><div><h4>'+escapeHtml(p.payment_name)+'</h4><p>'+escapeHtml(dateText)+' · План '+money(p.planned_amount)+(paid?' · Факт '+money(p.actual_amount):'')+'</p></div><div style="text-align:right;display:grid;justify-items:end;gap:7px"><span class="status '+(paid?'paid':'')+'">'+(paid?'Оплачено':'Ожидает оплаты')+'</span>'+(paid?'':'<button class="button" type="button" data-payment="'+Number(p.id)+'" data-payment-name="'+escapeHtml(p.payment_name)+'" data-payment-date="'+escapeHtml(p.planned_day?(p.event_date||''):'')+'">Записать оплату</button>')+'</div></article>';
   }).join('');
   Array.prototype.forEach.call($('paymentList').querySelectorAll('[data-payment]'),function(button){
     button.addEventListener('click',async function(){
