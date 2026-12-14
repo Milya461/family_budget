@@ -1659,6 +1659,39 @@ async def _delete_credit_schedule(body):
     return {"success": True}
 
 
+async def _ensure_december_property_tax_payment():
+    """Create the one-time December 2026 property-tax placeholder."""
+    payment_name = "Налог на имущество"
+    existing = await fetch_value(
+        "SELECT mp.id FROM mandatory_payments mp JOIN salary_events se ON se.id = mp.salary_event_id WHERE mp.payment_name = ? AND substr(se.event_date, 1, 7) = ? LIMIT 1",
+        payment_name, "2026-12",
+    )
+    if existing is not None:
+        return
+    event = await fetch_one(
+        "SELECT id FROM salary_events WHERE event_date = ? AND planned_day IS NULL ORDER BY id DESC LIMIT 1",
+        "2026-12-01",
+    )
+    if event:
+        event_id = int(event["id"])
+    else:
+        result = await execute(
+            "INSERT INTO salary_events (event_date, planned_day, planned_income, status) VALUES (?, NULL, 0, 'pending')",
+            "2026-12-01",
+        )
+        event_id = _operation_id_from_result(result)
+        if event_id is None:
+            event_id = await fetch_value(
+                "SELECT id FROM salary_events WHERE event_date = ? AND planned_day IS NULL ORDER BY id DESC LIMIT 1",
+                "2026-12-01",
+            )
+    if event_id is None:
+        raise ValueError("Не удалось создать платёж налога на имущество.")
+    await execute(
+        "INSERT INTO mandatory_payments (salary_event_id, payment_name, planned_amount, status) VALUES (?, ?, 16000, 'pending')",
+        int(event_id), payment_name,
+    )
+
 async def _dashboard(month):
     await ensure_rebalancing_tables()
     await _ensure_bezalko_category()
@@ -1675,6 +1708,7 @@ async def _dashboard(month):
 
     # Apply the user's December limits before the automatic rebalance check.
     if month == "2026-12":
+        await _ensure_december_property_tax_payment()
         await _apply_december_category_limits()
 
     # On the first day, rebalance as soon as the web dashboard is opened.
@@ -2361,6 +2395,8 @@ async def handle_web_api(path, request, env):
                 return _json({"error": "Некорректный месяц."}, 400)
             if month >= get_moscow_today().strftime("%Y-%m"):
                 await ensure_month_mandatory_payments(month)
+            if month == "2026-12":
+                await _ensure_december_property_tax_payment()
             payments = await fetch_all(
                 """
                 SELECT
