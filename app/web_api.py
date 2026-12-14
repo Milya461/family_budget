@@ -1660,37 +1660,84 @@ async def _delete_credit_schedule(body):
 
 
 async def _ensure_december_property_tax_payment():
-    """Create the one-time December 2026 property-tax placeholder."""
+    """Idempotently ensure the December 2026 property-tax placeholder exists."""
     payment_name = "Налог на имущество"
-    existing = await fetch_value(
-        "SELECT mp.id FROM mandatory_payments mp JOIN salary_events se ON se.id = mp.salary_event_id WHERE mp.payment_name = ? AND substr(se.event_date, 1, 7) = ? LIMIT 1",
-        payment_name, "2026-12",
+    month = "2026-12"
+    event_date = "2026-12-01"
+
+    existing = await fetch_one(
+        """
+        SELECT mp.id
+        FROM mandatory_payments AS mp
+        JOIN salary_events AS se ON se.id = mp.salary_event_id
+        WHERE mp.payment_name = ?
+          AND substr(se.event_date, 1, 7) = ?
+        LIMIT 1
+        """,
+        payment_name,
+        month,
     )
-    if existing is not None:
+    if existing:
         return
-    event = await fetch_one(
-        "SELECT id FROM salary_events WHERE event_date = ? AND planned_day IS NULL ORDER BY id DESC LIMIT 1",
-        "2026-12-01",
-    )
-    if event:
-        event_id = int(event["id"])
-    else:
-        result = await execute(
-            "INSERT INTO salary_events (event_date, planned_day, planned_income, status) VALUES (?, NULL, 0, 'pending')",
-            "2026-12-01",
-        )
-        event_id = _operation_id_from_result(result)
-        if event_id is None:
-            event_id = await fetch_value(
-                "SELECT id FROM salary_events WHERE event_date = ? AND planned_day IS NULL ORDER BY id DESC LIMIT 1",
-                "2026-12-01",
-            )
-    if event_id is None:
-        raise ValueError("Не удалось создать платёж налога на имущество.")
+
+    # Create an undated event without depending on D1's last_row_id metadata.
     await execute(
-        "INSERT INTO mandatory_payments (salary_event_id, payment_name, planned_amount, status) VALUES (?, ?, 16000, 'pending')",
-        int(event_id), payment_name,
+        """
+        INSERT INTO salary_events (event_date, planned_day, planned_income, status)
+        SELECT ?, NULL, 0, 'pending'
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM salary_events
+            WHERE event_date = ? AND planned_day IS NULL
+        )
+        """,
+        event_date,
+        event_date,
     )
+
+    # Insert the planned payment by selecting its event ID directly in SQL.
+    await execute(
+        """
+        INSERT INTO mandatory_payments (
+            salary_event_id, payment_name, planned_amount, status
+        )
+        SELECT se.id, ?, 16000, 'pending'
+        FROM salary_events AS se
+        WHERE se.event_date = ?
+          AND se.planned_day IS NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM mandatory_payments AS mp
+              JOIN salary_events AS existing_se
+                ON existing_se.id = mp.salary_event_id
+              WHERE mp.payment_name = ?
+                AND substr(existing_se.event_date, 1, 7) = ?
+          )
+        ORDER BY se.id DESC
+        LIMIT 1
+        """,
+        payment_name,
+        event_date,
+        payment_name,
+        month,
+    )
+
+    verified = await fetch_one(
+        """
+        SELECT mp.id, mp.planned_amount, mp.status, se.planned_day
+        FROM mandatory_payments AS mp
+        JOIN salary_events AS se ON se.id = mp.salary_event_id
+        WHERE mp.payment_name = ?
+          AND substr(se.event_date, 1, 7) = ?
+        ORDER BY mp.id DESC
+        LIMIT 1
+        """,
+        payment_name,
+        month,
+    )
+    if not verified or float(verified["planned_amount"]) != 16000:
+        raise RuntimeError("Не удалось подтвердить создание платежа налога на имущество.")
+    print("DECEMBER_PROPERTY_TAX_PAYMENT_READY:", {"id": verified["id"], "amount": verified["planned_amount"], "planned_day": verified["planned_day"]})
 
 async def _dashboard(month):
     await ensure_rebalancing_tables()
