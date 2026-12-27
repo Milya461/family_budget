@@ -43,6 +43,7 @@ from app.parser import parse_operation, extract_amount
 from app.setup import ensure_categories
 from app.web_api import handle_web_api
 from app.web_app import WEB_APP_HTML
+from app.web_push import send_scheduled_web_push
 
 
 CATEGORIES = [
@@ -1897,6 +1898,31 @@ class Default(WorkerEntrypoint):
                 traceback.format_exc(),
             )
             raise
+
+        cron_expression = str(getattr(controller, "cron", "") or "").strip()
+        reminder_slot = {
+            "0 5 * * *": "morning",
+            "0 18 * * *": "evening",
+        }.get(cron_expression)
+        if reminder_slot:
+            try:
+                reminder_result = await send_scheduled_web_push(
+                    env,
+                    reminder_slot,
+                )
+                print(
+                    "DAILY_REMINDER_CRON_RESULT:",
+                    reminder_slot,
+                    json.dumps(reminder_result, ensure_ascii=False),
+                )
+            except Exception as error:
+                print(
+                    "DAILY_REMINDER_CRON_FAILED:",
+                    reminder_slot,
+                    repr(error),
+                    traceback.format_exc(),
+                )
+                raise
 
         # Automatic limit adjustment runs on the first day of each month.
         # rebalance_next_month is idempotent: the same source month can only
