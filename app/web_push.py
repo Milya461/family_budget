@@ -122,7 +122,7 @@ async def _encrypt_payload(subscription, payload):
     key_info = b"WebPush: info\x00" + user_public + sender_public
     ikm = await _hmac_sha256(prk_key, key_info + b"\x01")
 
-    salt = _js_bytes(await crypto.getRandomValues(Uint8Array.new(16)))
+    salt = _js_bytes(crypto.getRandomValues(Uint8Array.new(16)))
     prk = await _hmac_sha256(salt, ikm)
     cek = (await _hmac_sha256(
         prk,
