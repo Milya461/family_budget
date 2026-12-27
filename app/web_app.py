@@ -893,17 +893,24 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
      })});
      var test=await api('/api/push/test',{method:'POST',body:'{}'});
      if(test.status==='accepted'&&Number(test.delivered||0)>0){
-       showToast('Уведомления включены. Отправили тестовое уведомление — проверь экран телефона.');
        button.textContent='Уведомления включены';
+       window.alert('Сервер принял тестовую push-отправку ('+test.delivered+' устройство). Если отдельное уведомление не появилось, значит проблема уже на стороне доставки iPhone.');
      }else if(test.status==='no_subscriptions'){
-       showToast('Подписка не сохранилась. Обнови приложение и попробуй ещё раз.');
-     }else if(test.status==='missing_key'||test.status==='invalid_key'||test.status==='key_mismatch'){
-       showToast('Подписка сохранена, но ключ отправки на сервере настроен неверно. Нужна проверка Cloudflare.');
+       window.alert('Сервер ответил: подписок нет. Браузерную подписку не удалось сохранить.');
+     }else if(test.status==='missing_key'){
+       window.alert('Подписка сохранена, но в Cloudflare отсутствует секрет WEB_PUSH_PRIVATE_JWK.');
+     }else if(test.status==='invalid_key'){
+       window.alert('Подписка сохранена, но секрет WEB_PUSH_PRIVATE_JWK в Cloudflare имеет неверный формат.');
+     }else if(test.status==='key_mismatch'){
+       window.alert('Подписка сохранена, но приватный VAPID-ключ в Cloudflare не соответствует публичному ключу приложения.');
      }else{
-       showToast('Подписка сохранена, но тест не доставлен. Проверь журнал отправки Cloudflare.');
+       var detail=(test.results||[]).map(function(item){
+         return 'HTTP '+(item.http_status||'—')+(item.error_type?' / '+item.error_type:'');
+       }).join('; ');
+       window.alert('Подписка сохранена, но сервер не смог доставить тестовое уведомление. '+(detail||'Сервер не вернул подробностей.'));
      }
    }catch(error){
-     showToast(error.message||'Не удалось включить уведомления.');
+     window.alert('Ошибка подключения уведомлений: '+(error.message||'неизвестная ошибка'));
    }finally{
      button.disabled=false;
    }
