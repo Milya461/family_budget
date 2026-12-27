@@ -23,6 +23,11 @@ from app.rebalancing import (
     rebalance_next_month,
 )
 from app.parser import classify_mandatory_payment
+from app.web_push import (
+    WEB_PUSH_PUBLIC_KEY,
+    save_push_subscription,
+    send_test_web_push,
+)
 
 
 SESSION_COOKIE = "family_budget_session"
@@ -2403,6 +2408,23 @@ async def handle_web_api(path, request, env):
         return _json({"error": "Нужен вход по паролю.", "unauthorized": True}, 401)
 
     try:
+        if path == "/api/push/config" and method == "GET":
+            return _json({
+                "success": True,
+                "public_key": WEB_PUSH_PUBLIC_KEY,
+            })
+
+        if path == "/api/push/subscribe" and method == "POST":
+            body = await request.json()
+            subscription = (body or {}).get("subscription") or {}
+            user_agent = str((body or {}).get("user_agent") or "")
+            result = await save_push_subscription(subscription, user_agent)
+            return _json(result)
+
+        if path == "/api/push/test" and method == "POST":
+            result = await send_test_web_push(env)
+            return _json(result)
+
         if path == "/api/dashboard" and method == "GET":
             parsed = urlparse(request.url)
             params = parse_qs(parsed.query)
