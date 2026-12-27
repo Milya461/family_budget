@@ -856,15 +856,20 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
        showToast(permission==='denied'?'Уведомления запрещены в настройках браузера. Разреши их для семейного бюджета.':'Разрешение на уведомления не получено.');
        return;
      }
-     var config=await api('/api/push/config');
-     var registration=await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});
+     // Сначала проверяем сам браузерный механизм уведомлений.
+     // Конфигурация API не должна блокировать локальную проверку.
+     await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});
      var readyRegistration=await navigator.serviceWorker.ready;
+     if(!readyRegistration||!readyRegistration.active){
+       throw new Error('Service Worker не активировался. Закрой приложение полностью и открой снова.');
+     }
      await readyRegistration.showNotification('Разрешение получено', {
-       body:'Проверяем отправку push-уведомлений семейного бюджета.',
+       body:'Браузерное уведомление работает. Проверяю связь с сервером.',
        tag:'family-budget-permission-check',
        icon:'/apple-touch-icon.png'
      });
-     showToast('Разрешение получено. Проверяю связь с сервером…');
+     showToast('Локальное уведомление работает. Проверяю сервер…');
+     var config=await api('/api/push/config');
      var subscription=await readyRegistration.pushManager.getSubscription();
      if(!subscription){
        subscription=await readyRegistration.pushManager.subscribe({
