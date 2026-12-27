@@ -474,3 +474,112 @@ async def send_daily_web_push(env, force=False):
     print("DAILY_WEB_PUSH_FINISHED:", today, "delivered=", delivered,
           "subscriptions=", len(subscriptions), "status=", final_status)
     return {"status": final_status, "delivered": delivered}
+
+
+
+async def send_scheduled_web_push(env, slot):
+    """Send one of the two daily reminders; each slot has independent delivery state."""
+    reminders = {
+        "morning": {
+            "title": "Доброе утро!",
+            "body": "Хорошего дня! Не забудь заработать и потратить деньги и записать в приложение!",
+        },
+        "evening": {
+            "title": "Добрый вечер!",
+            "body": "Много заработал? Достаточно потратил? Не забудь записать! Спокойной ночи и до завтра!",
+        },
+    }
+    if slot not in reminders:
+        raise ValueError("Unknown daily reminder slot.")
+
+    await ensure_web_push_tables()
+    await execute("""
+        CREATE TABLE IF NOT EXISTS web_push_delivery_log (
+            reminder_date TEXT NOT NULL,
+            slot TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            delivered_count INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (reminder_date, slot)
+        )
+    """)
+    today = get_moscow_today().isoformat()
+    previous = await fetch_one("""
+        SELECT status FROM web_push_delivery_log
+        WHERE reminder_date = ? AND slot = ?
+        LIMIT 1
+    """, today, slot)
+    if previous and previous.get("status") == "sent":
+        print("SCHEDULED_WEB_PUSH_SKIPPED_ALREADY_SENT:", today, slot)
+        return {"status": "sent", "delivered": 0}
+
+    subscriptions = await fetch_all("""
+        SELECT id, endpoint, p256dh, auth
+        FROM web_push_subscriptions
+        ORDER BY id
+    """)
+    if not subscriptions:
+        await execute("""
+            INSERT INTO web_push_delivery_log
+                (reminder_date, slot, status, delivered_count, updated_at)
+            VALUES (?, ?, 'pending', 0, CURRENT_TIMESTAMP)
+            ON CONFLICT(reminder_date, slot) DO UPDATE SET
+                status = 'pending', delivered_count = 0,
+                updated_at = CURRENT_TIMESTAMP
+        """, today, slot)
+        print("SCHEDULED_WEB_PUSH_PENDING_NO_SUBSCRIPTIONS:", today, slot)
+        return {"status": "pending", "delivered": 0}
+
+    private_text = getattr(env, "WEB_PUSH_PRIVATE_JWK", None)
+    if not private_text:
+        print("SCHEDULED_WEB_PUSH_MISSING_PRIVATE_KEY:", slot)
+        return {"status": "pending", "delivered": 0}
+    try:
+        private_jwk = json.loads(str(private_text))
+    except Exception as error:
+        print("SCHEDULED_WEB_PUSH_INVALID_PRIVATE_KEY:", repr(error))
+        return {"status": "pending", "delivered": 0}
+    if not _private_key_matches_public(private_jwk):
+        print("SCHEDULED_WEB_PUSH_KEY_MISMATCH:", slot)
+        return {"status": "pending", "delivered": 0}
+
+    item = reminders[slot]
+    payload = json.dumps({
+        "title": item["title"],
+        "body": item["body"],
+        "url": "/",
+        "tag": f"family-budget-{slot}-{today}",
+    }, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+    delivered = 0
+    for subscription in subscriptions:
+        try:
+            status_code = await _send_one(subscription, payload, private_jwk)
+            if 200 <= status_code < 300:
+                delivered += 1
+                print("SCHEDULED_WEB_PUSH_ACCEPTED:", slot, subscription["id"], status_code)
+            elif status_code in (404, 410):
+                await execute(
+                    "DELETE FROM web_push_subscriptions WHERE id = ?",
+                    subscription["id"],
+                )
+                print("SCHEDULED_WEB_PUSH_SUBSCRIPTION_REMOVED:", slot, subscription["id"], status_code)
+            else:
+                print("SCHEDULED_WEB_PUSH_REJECTED:", slot, subscription["id"], status_code)
+        except Exception as error:
+            print("SCHEDULED_WEB_PUSH_ERROR:", slot, subscription["id"], repr(error))
+
+    status = "sent" if delivered else "pending"
+    await execute("""
+        INSERT INTO web_push_delivery_log
+            (reminder_date, slot, status, delivered_count, updated_at)
+        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(reminder_date, slot) DO UPDATE SET
+            status = excluded.status,
+            delivered_count = excluded.delivered_count,
+            updated_at = CURRENT_TIMESTAMP
+    """, today, slot, status, delivered)
+    print("SCHEDULED_WEB_PUSH_FINISHED:", today, slot,
+          "delivered=", delivered, "subscriptions=", len(subscriptions),
+          "status=", status)
+    return {"status": status, "delivered": delivered}
