@@ -880,9 +880,9 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
      }
      showToast('Разрешение есть. Проверяю серверную отправку…');
      var config=await api('/api/push/config');
-     var subscription=await readyRegistration.pushManager.getSubscription();
+     var subscription=await registration.pushManager.getSubscription();
      if(!subscription){
-       subscription=await readyRegistration.pushManager.subscribe({
+       subscription=await registration.pushManager.subscribe({
          userVisibleOnly:true,
          applicationServerKey:urlBase64ToUint8Array(config.public_key)
        });
