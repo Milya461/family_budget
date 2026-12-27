@@ -905,7 +905,7 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
        window.alert('Подписка сохранена, но приватный VAPID-ключ в Cloudflare не соответствует публичному ключу приложения.');
      }else{
        var detail=(test.results||[]).map(function(item){
-         return 'HTTP '+(item.http_status||'—')+(item.error_type?' / '+item.error_type:'');
+         return 'HTTP '+(item.http_status||'—')+(item.error_type?' / '+item.error_type:'')+(item.error_detail?' / '+item.error_detail:'');
        }).join('; ');
        window.alert('Подписка сохранена, но сервер не смог доставить тестовое уведомление. '+(detail||'Сервер не вернул подробностей.'));
      }
