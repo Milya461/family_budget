@@ -109,7 +109,7 @@ async def _encrypt_payload(subscription, payload):
         _u8(user_public),
         _js_object({"name": "ECDH", "namedCurve": "P-256"}),
         False,
-        [],
+        _js_array([]),
     )
     shared_secret = _js_bytes(await crypto.subtle.deriveBits(
         _js_object({"name": "ECDH", "public": receiver_public}),
