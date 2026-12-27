@@ -262,6 +262,7 @@ async def set_daily_reminder_status(status):
 
 async def _send_one(subscription, payload, private_jwk):
     from js import fetch as js_fetch
+    stage = "start"
     endpoint = subscription["endpoint"]
     push_subscription = {
         "endpoint": endpoint,
@@ -270,8 +271,11 @@ async def _send_one(subscription, payload, private_jwk):
             "auth": subscription["auth"],
         },
     }
+    stage = "payload_encryption"
     encrypted = await _encrypt_payload(push_subscription, payload)
+    stage = "vapid_token"
     token = await _vapid_token(endpoint, private_jwk)
+    stage = "request_headers"
     headers = _js_object({
         "Authorization": (
             f"vapid t={token}, k={WEB_PUSH_PUBLIC_KEY}"
@@ -281,6 +285,7 @@ async def _send_one(subscription, payload, private_jwk):
         "TTL": "86400",
         "Urgency": "normal",
     })
+    stage = "push_fetch"
     response = await js_fetch(
         endpoint,
         _js_object({
@@ -289,6 +294,7 @@ async def _send_one(subscription, payload, private_jwk):
             "body": _u8(encrypted),
         }),
     )
+    stage = "read_response"
     return int(response.status)
 
 
@@ -383,10 +389,12 @@ async def send_test_web_push(env):
         except Exception as error:
             item["accepted"] = False
             item["error_type"] = type(error).__name__
+            item["error_detail"] = str(error)[:500]
             print(
                 "WEB_PUSH_TEST_ERROR:",
                 subscription["id"],
                 type(error).__name__,
+                str(error)[:500],
             )
         results.append(item)
 
