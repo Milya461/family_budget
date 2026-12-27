@@ -856,19 +856,29 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
        showToast(permission==='denied'?'Уведомления запрещены в настройках браузера. Разреши их для семейного бюджета.':'Разрешение на уведомления не получено.');
        return;
      }
-     // Сначала проверяем сам браузерный механизм уведомлений.
-     // Конфигурация API не должна блокировать локальную проверку.
-     await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});
-     var readyRegistration=await navigator.serviceWorker.ready;
-     if(!readyRegistration||!readyRegistration.active){
-       throw new Error('Service Worker не активировался. Закрой приложение полностью и открой снова.');
+     // Локальное уведомление — только дополнительная проверка. Его ошибка
+     // не должна блокировать создание push-подписки и тестовую отправку.
+     showToast('Разрешение получено. Подключаю уведомления…');
+     var registration;
+     try{
+       registration=await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});
+       registration=await navigator.serviceWorker.ready;
+     }catch(swError){
+       throw new Error('iPhone разрешил уведомления, но Service Worker не запустился: '+(swError.message||swError));
      }
-     await readyRegistration.showNotification('Разрешение получено', {
-       body:'Браузерное уведомление работает. Проверяю связь с сервером.',
-       tag:'family-budget-permission-check',
-       icon:'/apple-touch-icon.png'
-     });
-     showToast('Локальное уведомление работает. Проверяю сервер…');
+     if(!registration||!registration.pushManager){
+       throw new Error('Service Worker запустился, но PushManager недоступен в этой версии приложения.');
+     }
+     try{
+       await registration.showNotification('Проверка уведомлений', {
+         body:'Локальная проверка выполнена.',
+         tag:'family-budget-permission-check',
+         icon:'/apple-touch-icon.png'
+       });
+     }catch(localNotificationError){
+       // Не прерываем удалённую push-настройку из-за локального показа.
+     }
+     showToast('Разрешение есть. Проверяю серверную отправку…');
      var config=await api('/api/push/config');
      var subscription=await readyRegistration.pushManager.getSubscription();
      if(!subscription){
