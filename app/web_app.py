@@ -501,6 +501,7 @@ button,input,select,textarea{font-family:inherit}
 <header class="topbar">
   <div class="brand">FAM / BUDGET<small>СЕМЕЙНАЯ ФИНАНСОВАЯ СИСТЕМА</small></div>
   <nav class="nav" aria-label="Управление аккаунтом">
+    <button class="logout push-enable" id="pushEnableButton" type="button">Включить уведомления</button>
     <button class="logout" id="logoutButton" type="button">Выйти ↗︎</button>
   </nav>
 </header>
@@ -837,6 +838,55 @@ function urlBase64ToUint8Array(base64String){
   return output;
 }
 function currentMonth(){return new Date().toISOString().slice(0,7);}
+ async function enablePushNotifications(){
+   var button=$('pushEnableButton');
+   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+     showToast('Этот браузер не поддерживает push-уведомления. На iPhone открой приложение с иконки на экране «Домой».');
+     return;
+   }
+   if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!window.navigator.standalone&&!window.matchMedia('(display-mode: standalone)').matches){
+     showToast('На iPhone сначала добавь приложение на экран «Домой», затем открой его оттуда и включи уведомления.');
+     return;
+   }
+   button.disabled=true;
+   try{
+     var permission=Notification.permission;
+     if(permission==='default')permission=await Notification.requestPermission();
+     if(permission!=='granted'){
+       showToast(permission==='denied'?'Уведомления запрещены в настройках браузера. Разреши их для семейного бюджета.':'Разрешение на уведомления не получено.');
+       return;
+     }
+     var config=await api('/api/push/config');
+     var registration=await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});
+     await navigator.serviceWorker.ready;
+     var subscription=await registration.pushManager.getSubscription();
+     if(!subscription){
+       subscription=await registration.pushManager.subscribe({
+         userVisibleOnly:true,
+         applicationServerKey:urlBase64ToUint8Array(config.public_key)
+       });
+     }
+     await api('/api/push/subscribe',{method:'POST',body:JSON.stringify({
+       subscription:subscription.toJSON(),
+       user_agent:navigator.userAgent
+     })});
+     var test=await api('/api/push/test',{method:'POST',body:'{}'});
+     if(test.status==='accepted'&&Number(test.delivered||0)>0){
+       showToast('Уведомления включены. Отправили тестовое уведомление — проверь экран телефона.');
+       button.textContent='Уведомления включены';
+     }else if(test.status==='no_subscriptions'){
+       showToast('Подписка не сохранилась. Обнови приложение и попробуй ещё раз.');
+     }else if(test.status==='missing_key'||test.status==='invalid_key'||test.status==='key_mismatch'){
+       showToast('Подписка сохранена, но ключ отправки на сервере настроен неверно. Нужна проверка Cloudflare.');
+     }else{
+       showToast('Подписка сохранена, но тест не доставлен. Проверь журнал отправки Cloudflare.');
+     }
+   }catch(error){
+     showToast(error.message||'Не удалось включить уведомления.');
+   }finally{
+     button.disabled=false;
+   }
+ }
 function showLogin(){ $('loginOverlay').classList.add('show'); $('loginError').textContent=''; }
 
 function showView(viewName){
@@ -1377,6 +1427,7 @@ $('loginForm').addEventListener('submit',async function(event){
     showView('home');await reload();showToast('Вход выполнен.');
   }catch(e){$('loginError').textContent='Не удалось подключиться. Попробуй ещё раз.';}
 });
+$('pushEnableButton').addEventListener('click',enablePushNotifications);
 $('logoutButton').addEventListener('click',async function(){try{await api('/api/logout',{method:'POST',body:'{}'});}catch(e){}showLogin();});
 
 Array.prototype.forEach.call(document.querySelectorAll('[data-view-target]'),function(button){
