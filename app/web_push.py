@@ -39,6 +39,11 @@ def _js_object(value):
     return to_js(value, dict_converter=Object.fromEntries)
 
 
+def _js_array(value):
+    from pyodide.ffi import to_js
+    return to_js(value)
+
+
 async def _hmac_sha256(key_bytes, data):
     from js import crypto
     key = await crypto.subtle.importKey(
@@ -46,7 +51,7 @@ async def _hmac_sha256(key_bytes, data):
         _u8(key_bytes),
         _js_object({"name": "HMAC", "hash": "SHA-256"}),
         False,
-        ["sign"],
+        _js_array(["sign"]),
     )
     signed = await crypto.subtle.sign("HMAC", key, _u8(data))
     return _js_bytes(signed)
@@ -76,7 +81,7 @@ async def _vapid_token(endpoint, private_jwk):
         _js_object(private_jwk),
         _js_object({"name": "ECDSA", "namedCurve": "P-256"}),
         False,
-        ["sign"],
+        _js_array(["sign"]),
     )
     signature = await crypto.subtle.sign(
         _js_object({"name": "ECDSA", "hash": "SHA-256"}),
@@ -94,7 +99,7 @@ async def _encrypt_payload(subscription, payload):
     ephemeral = await crypto.subtle.generateKey(
         _js_object({"name": "ECDH", "namedCurve": "P-256"}),
         True,
-        ["deriveBits"],
+        _js_array(["deriveBits"]),
     )
     sender_public = _js_bytes(
         await crypto.subtle.exportKey("raw", ephemeral.publicKey)
@@ -133,7 +138,7 @@ async def _encrypt_payload(subscription, payload):
         _u8(cek),
         _js_object({"name": "AES-GCM"}),
         False,
-        ["encrypt"],
+        _js_array(["encrypt"]),
     )
     # 0x02 is the final-record delimiter required by RFC 8188.
     plaintext = payload + b"\x02"
