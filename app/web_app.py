@@ -501,7 +501,7 @@ button,input,select,textarea{font-family:inherit}
 <header class="topbar">
   <div class="brand">FAM / BUDGET<small>СЕМЕЙНАЯ ФИНАНСОВАЯ СИСТЕМА</small></div>
   <nav class="nav" aria-label="Управление аккаунтом">
-    <button class="logout push-enable" id="pushEnableButton" type="button">Включить уведомления</button>
+    <button class="logout push-enable" id="pushEnableButton" type="button" onclick="window.enablePushNotifications ? window.enablePushNotifications() : alert('Скрипт уведомлений не загрузился. Обнови страницу приложения.')">Включить уведомления</button>
     <button class="logout" id="logoutButton" type="button">Выйти ↗︎</button>
   </nav>
 </header>
@@ -887,6 +887,7 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
      button.disabled=false;
    }
  }
+window.enablePushNotifications=enablePushNotifications;
 function showLogin(){ $('loginOverlay').classList.add('show'); $('loginError').textContent=''; }
 
 function showView(viewName){
@@ -1427,7 +1428,7 @@ $('loginForm').addEventListener('submit',async function(event){
     showView('home');await reload();showToast('Вход выполнен.');
   }catch(e){$('loginError').textContent='Не удалось подключиться. Попробуй ещё раз.';}
 });
-$('pushEnableButton').addEventListener('click',enablePushNotifications);
+// Обработчик вызывается напрямую из кнопки.
 $('logoutButton').addEventListener('click',async function(){try{await api('/api/logout',{method:'POST',body:'{}'});}catch(e){}showLogin();});
 
 Array.prototype.forEach.call(document.querySelectorAll('[data-view-target]'),function(button){
