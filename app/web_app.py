@@ -858,10 +858,16 @@ function currentMonth(){return new Date().toISOString().slice(0,7);}
      }
      var config=await api('/api/push/config');
      var registration=await navigator.serviceWorker.register('/service-worker.js',{scope:'/'});
-     await navigator.serviceWorker.ready;
-     var subscription=await registration.pushManager.getSubscription();
+     var readyRegistration=await navigator.serviceWorker.ready;
+     await readyRegistration.showNotification('Разрешение получено', {
+       body:'Проверяем отправку push-уведомлений семейного бюджета.',
+       tag:'family-budget-permission-check',
+       icon:'/apple-touch-icon.png'
+     });
+     showToast('Разрешение получено. Проверяю связь с сервером…');
+     var subscription=await readyRegistration.pushManager.getSubscription();
      if(!subscription){
-       subscription=await registration.pushManager.subscribe({
+       subscription=await readyRegistration.pushManager.subscribe({
          userVisibleOnly:true,
          applicationServerKey:urlBase64ToUint8Array(config.public_key)
        });
